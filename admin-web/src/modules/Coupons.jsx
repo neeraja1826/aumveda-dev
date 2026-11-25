@@ -20,6 +20,7 @@ import {
 import Pagination, {
   ADMIN_LIST_PAGE_SIZE,
 } from '../components/Pagination.jsx';
+import CalendarDatePicker from '../components/CalendarDatePicker.jsx';
 import { AyurvedicHeroBanner } from '../components/AyurvedicDoodles.jsx';
 
 const COUPON_PLACEMENTS = [
@@ -841,25 +842,23 @@ export default function Coupons() {
                   />
                 </label>
 
-                <label className="coupon-field">
-                  Starts at *
-                  <input
-                    type="datetime-local"
-                    value={form.starts_at}
-                    onChange={(event) => updateField('starts_at', event.target.value)}
-                    required
-                  />
-                </label>
+                <CalendarDatePicker
+                  className="coupon-field"
+                  label="Starts at *"
+                  value={form.starts_at}
+                  onChange={(value) => updateField('starts_at', value)}
+                  includeTime
+                  required
+                />
 
-                <label className="coupon-field">
-                  Expires at *
-                  <input
-                    type="datetime-local"
-                    value={form.expires_at}
-                    onChange={(event) => updateField('expires_at', event.target.value)}
-                    required
-                  />
-                </label>
+                <CalendarDatePicker
+                  className="coupon-field"
+                  label="Expires at *"
+                  value={form.expires_at}
+                  onChange={(value) => updateField('expires_at', value)}
+                  includeTime
+                  required
+                />
 
                 <label className="coupon-field">
                   Total usage limit
@@ -1106,7 +1105,7 @@ export default function Coupons() {
         }
         .coupons-eyebrow {
           display: block;
-          color: #276345;
+          color: #2E6950;
           font-size: 10px;
           font-weight: 800;
           letter-spacing: 1.6px;
@@ -1152,7 +1151,7 @@ export default function Coupons() {
           gap: 16px;
           padding: 20px 24px;
           background: #FFFFFF;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 16px;
           box-shadow: 0 4px 16px -2px rgba(18, 61, 43, 0.04);
           transition: transform 0.22s, box-shadow 0.22s, border-color 0.22s;
@@ -1168,9 +1167,9 @@ export default function Coupons() {
           width: 46px;
           height: 46px;
           border-radius: 12px;
-          background: #E8F2E7;
+          background: #E8F0E7;
           color: var(--brand-primary);
-          border: 1px solid #CDE2CB;
+          border: 1px solid #DCEADC;
           flex-shrink: 0;
         }
         .coupon-stat-info {
@@ -1208,7 +1207,7 @@ export default function Coupons() {
           gap: 10px;
           min-height: 42px;
           padding: 0 14px;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           border-radius: 10px;
           background: #FFFFFF;
           flex: 1;
@@ -1216,8 +1215,8 @@ export default function Coupons() {
           transition: border-color 0.15s, box-shadow 0.15s;
         }
         .coupon-search:focus-within {
-          border-color: #276345;
-          box-shadow: 0 0 0 3px rgba(39, 99, 69, 0.12);
+          border-color: #2E6950;
+          box-shadow: 0 0 0 3px rgba(46, 105, 80, 0.12);
         }
         .coupon-search input {
           border: 0;
@@ -1229,7 +1228,7 @@ export default function Coupons() {
         .coupon-toolbar select {
           min-height: 42px;
           padding: 0 34px 0 14px;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           border-radius: 10px;
           background: #FFFFFF;
           color: var(--brand-primary);
@@ -1245,13 +1244,13 @@ export default function Coupons() {
           transition: border-color 0.15s, box-shadow 0.15s;
         }
         .coupon-toolbar select:focus {
-          border-color: #276345;
-          box-shadow: 0 0 0 3px rgba(39, 99, 69, 0.12);
+          border-color: #2E6950;
+          box-shadow: 0 0 0 3px rgba(46, 105, 80, 0.12);
           outline: none;
         }
         .coupon-table-card {
           background: #FFFFFF;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 16px;
           box-shadow: 0 4px 20px -2px rgba(18, 61, 43, 0.04);
           overflow: hidden;
@@ -1276,11 +1275,11 @@ export default function Coupons() {
           align-items: center;
           padding: 4px 12px;
           border-radius: 20px;
-          background: #E8F2E7;
+          background: #E8F0E7;
           color: var(--brand-primary);
           font-size: 12px;
           font-weight: 600;
-          border: 1px solid #CDE2CB;
+          border: 1px solid #DCEADC;
         }
         .coupon-table-scroll {
           overflow-x: auto;
@@ -1339,9 +1338,9 @@ export default function Coupons() {
           white-space: nowrap;
         }
         .coupon-status.is-active {
-          background: #DCFCE7 !important;
-          color: #15803D !important;
-          border: 1px solid #BBF7D0 !important;
+          background: #EDF6EB !important;
+          color: #28653F !important;
+          border: 1px solid #B7D9AD !important;
         }
         .coupon-status.is-inactive {
           background: #FEE2E2 !important;
@@ -1357,7 +1356,7 @@ export default function Coupons() {
           letter-spacing: 0.06em;
           text-transform: uppercase;
           white-space: nowrap;
-          border-bottom: 1px solid #E2ECE0;
+          border-bottom: 1px solid #E7EAE2;
         }
         .coupon-table td {
           padding: 12px 14px;
@@ -1377,7 +1376,7 @@ export default function Coupons() {
           font-size: 13px;
           font-weight: 700;
           color: var(--brand-primary);
-          background: #F4F8F3;
+          background: #F8FAF7;
           padding: 3px 8px;
           border-radius: 6px;
           border: 1px solid #DCE9DA;
@@ -1402,7 +1401,7 @@ export default function Coupons() {
           justify-content: center;
           width: 32px;
           height: 32px;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           border-radius: 8px;
           background: #FAFDF9;
           color: var(--brand-primary);
@@ -1478,7 +1477,7 @@ export default function Coupons() {
           max-height: calc(100vh - 48px);
           overflow-y: auto;
           background: #FFFFFF;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 18px;
           box-shadow: 0 24px 70px rgba(18, 61, 43, 0.22);
         }
@@ -1533,7 +1532,7 @@ export default function Coupons() {
           min-width: 0;
           height: 42px;
           padding: 0 12px;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           border-radius: 9px;
           outline: none;
           background: #FFFFFF;
@@ -1545,13 +1544,13 @@ export default function Coupons() {
         }
         .coupons-page .coupon-field input:focus,
         .coupons-page .coupon-field select:focus {
-          border-color: #276345;
-          box-shadow: 0 0 0 3px rgba(39, 99, 69, 0.12);
+          border-color: #2E6950;
+          box-shadow: 0 0 0 3px rgba(46, 105, 80, 0.12);
         }
         .coupons-page .coupon-placement-section {
           margin-top: 22px;
           padding: 18px;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 12px;
           background: var(--page-background);
         }
@@ -1568,7 +1567,7 @@ export default function Coupons() {
         .coupons-page .coupon-target-section {
           margin-top: 16px;
           padding: 18px;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 12px;
           background: var(--page-background);
         }
@@ -1647,7 +1646,7 @@ export default function Coupons() {
           max-height: 190px;
           overflow: auto;
           padding: 9px;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 9px;
           background: #fff;
         }
@@ -1697,7 +1696,7 @@ export default function Coupons() {
           width: 16px;
           height: 16px;
           margin: 0;
-          accent-color: #276345;
+          accent-color: #2E6950;
           flex: 0 0 16px;
         }
         .coupons-page .coupon-checkboxes {
@@ -1717,7 +1716,7 @@ export default function Coupons() {
         .coupons-page .coupon-secondary-btn {
           min-height: 40px;
           padding: 0 16px;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           border-radius: 10px;
           background: #FFFFFF;
           color: var(--brand-primary);
@@ -1736,7 +1735,7 @@ export default function Coupons() {
         }
         .coupon-detail-item {
           padding: 15px 16px;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 12px;
           background: var(--page-background);
         }
@@ -1766,8 +1765,8 @@ export default function Coupons() {
         .coupon-detail-locations > div span {
           padding: 5px 12px;
           border-radius: 20px;
-          background: #E8F5E9;
-          color: #1B5E20;
+          background: #EDF6EB;
+          color: #28653F;
           border: 1px solid #C8E6C9;
           font-size: 12px;
           font-weight: 600;

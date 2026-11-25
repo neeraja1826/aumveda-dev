@@ -14,7 +14,6 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '../src/context/AuthContext';
@@ -27,6 +26,10 @@ const GENDER_OPTIONS = [
   { label: 'Other', value: 'other' },
   { label: 'Prefer not to say', value: 'prefer_not_to_say' },
 ];
+const WEEKDAY_LABELS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const MONTH_LABELS = Array.from({ length: 12 }, (_, month) =>
+  new Date(2020, month, 1).toLocaleString('en', { month: 'short' })
+);
 
 function isValidPhone(value) {
   const cleaned = String(value || '').trim();
@@ -98,6 +101,10 @@ export default function EditProfileScreen() {
   const [saving, setSaving] = useState(false);
   const [datePickerVisible, setDatePickerVisible] = useState(false);
   const [pendingDate, setPendingDate] = useState(new Date());
+  const [calendarView, setCalendarView] = useState('days');
+  const [yearPageStart, setYearPageStart] = useState(
+    () => Math.floor(new Date().getFullYear() / 12) * 12
+  );
 
   useEffect(() => {
     if (!user?.id) return undefined;
@@ -143,7 +150,10 @@ export default function EditProfileScreen() {
   };
 
   const openDatePicker = () => {
-    setPendingDate(getPickerDate(form.dateOfBirth));
+    const date = getPickerDate(form.dateOfBirth);
+    setPendingDate(date);
+    setYearPageStart(Math.floor(date.getFullYear() / 12) * 12);
+    setCalendarView('days');
     setDatePickerVisible(true);
   };
 
@@ -151,6 +161,61 @@ export default function EditProfileScreen() {
     updateField('dateOfBirth', getLocalDateValue(date));
     setDatePickerVisible(false);
   };
+
+  const moveCalendar = (direction) => {
+    if (calendarView === 'years') {
+      setYearPageStart((current) => current + direction * 12);
+      return;
+    }
+
+    setPendingDate((current) =>
+      new Date(
+        current.getFullYear() +
+          (calendarView === 'months' ? direction : 0),
+        current.getMonth() +
+          (calendarView === 'days' ? direction : 0),
+        1,
+        12
+      )
+    );
+  };
+
+  const selectCalendarYear = (year) => {
+    setPendingDate(
+      (current) =>
+        new Date(year, current.getMonth(), 1, 12)
+    );
+    setCalendarView('months');
+  };
+
+  const selectCalendarMonth = (month) => {
+    setPendingDate(
+      (current) =>
+        new Date(current.getFullYear(), month, 1, 12)
+    );
+    setCalendarView('days');
+  };
+
+  const calendarYear = pendingDate.getFullYear();
+  const calendarMonth = pendingDate.getMonth();
+  const calendarFirstWeekday = new Date(
+    calendarYear,
+    calendarMonth,
+    1
+  ).getDay();
+  const calendarDaysInMonth = new Date(
+    calendarYear,
+    calendarMonth + 1,
+    0
+  ).getDate();
+  const calendarDays = [
+    ...Array(calendarFirstWeekday).fill(null),
+    ...Array.from({ length: calendarDaysInMonth }, (_, index) => index + 1),
+  ];
+  const calendarYears = Array.from(
+    { length: 12 },
+    (_, index) => yearPageStart + index
+  );
 
   const handleSave = async () => {
     const fullName = form.fullName.trim();
@@ -332,46 +397,32 @@ export default function EditProfileScreen() {
                   size={18}
                   color={colors.textSecondary}
                 />
-                {Platform.OS === 'web' ? (
-                  <TextInput
-                    value={form.dateOfBirth}
-                    onChangeText={(value) => updateField('dateOfBirth', value)}
-                    keyboardType="numbers-and-punctuation"
-                    maxLength={10}
-                    editable={!fieldsDisabled}
-                    style={styles.input}
-                    placeholder="YYYY-MM-DD"
-                    placeholderTextColor={colors.textLight}
-                    accessibilityLabel="Date of birth, year month day"
-                  />
-                ) : (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Choose date of birth"
-                    disabled={fieldsDisabled}
-                    onPress={openDatePicker}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Choose date of birth"
+                  disabled={fieldsDisabled}
+                  onPress={openDatePicker}
+                  style={[
+                    styles.datePickerTrigger,
+                    fieldsDisabled && styles.disabledControl,
+                  ]}
+                >
+                  <Text
                     style={[
-                      styles.datePickerTrigger,
-                      fieldsDisabled && styles.disabledControl,
+                      styles.datePickerText,
+                      !form.dateOfBirth && styles.datePickerPlaceholder,
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.datePickerText,
-                        !form.dateOfBirth && styles.datePickerPlaceholder,
-                      ]}
-                    >
-                      {form.dateOfBirth
-                        ? formatDateForDisplay(form.dateOfBirth)
-                        : 'Select date of birth'}
-                    </Text>
-                    <Ionicons
-                      name="calendar-outline"
-                      size={18}
-                      color={colors.primary}
-                    />
-                  </Pressable>
-                )}
+                    {form.dateOfBirth
+                      ? formatDateForDisplay(form.dateOfBirth)
+                      : 'Select date of birth'}
+                  </Text>
+                  <Ionicons
+                    name="calendar-outline"
+                    size={18}
+                    color={colors.primary}
+                  />
+                </Pressable>
               </View>
 
               <Text style={styles.label}>Gender</Text>
@@ -468,64 +519,204 @@ export default function EditProfileScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {Platform.OS === 'android' && datePickerVisible && (
-        <DateTimePicker
-          value={pendingDate}
-          mode="date"
-          display="calendar"
-          presentation="dialog"
-          accentColor={colors.primary}
-          themeVariant="light"
-          onValueChange={(_, date) => saveSelectedDate(date)}
-          onDismiss={() => setDatePickerVisible(false)}
-          positiveButton={{ label: 'Done' }}
-          negativeButton={{ label: 'Cancel' }}
-        />
-      )}
-
-      {Platform.OS === 'ios' && (
-        <Modal
-          transparent
-          animationType="fade"
-          visible={datePickerVisible}
-          onRequestClose={() => setDatePickerVisible(false)}
-        >
-          <View style={styles.datePickerOverlay}>
-            <Pressable
-              style={StyleSheet.absoluteFillObject}
-              onPress={() => setDatePickerVisible(false)}
-              accessibilityLabel="Close date picker"
-            />
-            <View style={styles.datePickerSheet}>
-              <View style={styles.datePickerHeader}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setDatePickerVisible(false)}
-                  hitSlop={8}
+      <Modal
+        transparent
+        animationType="fade"
+        visible={datePickerVisible}
+        onRequestClose={() => setDatePickerVisible(false)}
+      >
+        <View style={styles.datePickerOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFillObject}
+            onPress={() => setDatePickerVisible(false)}
+            accessibilityLabel="Close date picker"
+          />
+          <View style={styles.datePickerSheet}>
+            <View style={styles.datePickerHeader}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setDatePickerVisible(false)}
+                hitSlop={8}
+              >
+                <Text style={styles.datePickerCancel}>Cancel</Text>
+              </Pressable>
+              <Text style={styles.datePickerTitle}>
+                {calendarView === 'years'
+                  ? 'Select year'
+                  : calendarView === 'months'
+                    ? `Select month · ${calendarYear}`
+                    : 'Date of Birth'}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                disabled={calendarView !== 'days'}
+                onPress={() => saveSelectedDate(pendingDate)}
+                hitSlop={8}
+              >
+                <Text
+                  style={[
+                    styles.datePickerDone,
+                    calendarView !== 'days' && styles.datePickerDoneDisabled,
+                  ]}
                 >
-                  <Text style={styles.datePickerCancel}>Cancel</Text>
-                </Pressable>
-                <Text style={styles.datePickerTitle}>Date of Birth</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => saveSelectedDate(pendingDate)}
-                  hitSlop={8}
-                >
-                  <Text style={styles.datePickerDone}>Done</Text>
-                </Pressable>
-              </View>
-              <DateTimePicker
-                value={pendingDate}
-                mode="date"
-                display="inline"
-                accentColor={colors.primary}
-                themeVariant="light"
-                onValueChange={(_, date) => setPendingDate(date)}
-              />
+                  Done
+                </Text>
+              </Pressable>
             </View>
+
+            <View style={styles.calendarNavigation}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Previous"
+                onPress={() => moveCalendar(-1)}
+                style={styles.calendarNavigationButton}
+              >
+                <Ionicons
+                  name="chevron-back"
+                  size={18}
+                  color={colors.primary}
+                />
+              </Pressable>
+              {calendarView === 'days' ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setCalendarView('years')}
+                  style={styles.calendarNavigationTitle}
+                >
+                  <Text style={styles.calendarNavigationTitleText}>
+                    {pendingDate.toLocaleDateString('en-IN', {
+                      month: 'long',
+                      year: 'numeric',
+                    })}
+                  </Text>
+                </Pressable>
+              ) : (
+                <Text style={styles.calendarNavigationTitleText}>
+                  {calendarView === 'years'
+                    ? `${yearPageStart}–${yearPageStart + 11}`
+                    : calendarYear}
+                </Text>
+              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Next"
+                onPress={() => moveCalendar(1)}
+                style={styles.calendarNavigationButton}
+              >
+                <Ionicons
+                  name="chevron-forward"
+                  size={18}
+                  color={colors.primary}
+                />
+              </Pressable>
+            </View>
+
+            {calendarView === 'years' ? (
+              <View style={styles.calendarGrid}>
+                {calendarYears.map((year) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    key={year}
+                    onPress={() => selectCalendarYear(year)}
+                    style={[
+                      styles.calendarCell,
+                      styles.calendarChoiceCell,
+                      year === calendarYear && styles.calendarCellSelected,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.calendarCellText,
+                        year === calendarYear &&
+                          styles.calendarCellTextSelected,
+                      ]}
+                    >
+                      {year}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : calendarView === 'months' ? (
+              <View style={styles.calendarGrid}>
+                {MONTH_LABELS.map((month, index) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    key={month}
+                    onPress={() => selectCalendarMonth(index)}
+                    style={[
+                      styles.calendarCell,
+                      styles.calendarChoiceCell,
+                      index === calendarMonth &&
+                        styles.calendarCellSelected,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.calendarCellText,
+                        index === calendarMonth &&
+                          styles.calendarCellTextSelected,
+                      ]}
+                    >
+                      {month}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : (
+              <View style={styles.calendarGrid}>
+                {WEEKDAY_LABELS.map((weekday) => (
+                  <View
+                    key={weekday}
+                    style={[styles.calendarCell, styles.calendarWeekdayCell]}
+                  >
+                    <Text style={styles.calendarWeekdayText}>{weekday}</Text>
+                  </View>
+                ))}
+                {calendarDays.map((day, index) => {
+                  if (day === null) {
+                    return (
+                      <View
+                        key={`empty-${index}`}
+                        style={styles.calendarCell}
+                      />
+                    );
+                  }
+
+                  const selectedDay =
+                    pendingDate.getFullYear() === calendarYear &&
+                    pendingDate.getMonth() === calendarMonth &&
+                    pendingDate.getDate() === day;
+
+                  return (
+                    <Pressable
+                      accessibilityRole="button"
+                      key={day}
+                      onPress={() =>
+                        setPendingDate(
+                          new Date(calendarYear, calendarMonth, day, 12)
+                        )
+                      }
+                      style={[
+                        styles.calendarCell,
+                        selectedDay && styles.calendarCellSelected,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.calendarCellText,
+                          selectedDay && styles.calendarCellTextSelected,
+                        ]}
+                      >
+                        {day}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
           </View>
-        </Modal>
-      )}
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -674,6 +865,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.42)',
   },
   datePickerSheet: {
+    width: '100%',
+    maxWidth: 450,
+    alignSelf: 'center',
     paddingBottom: 24,
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
@@ -701,6 +895,68 @@ const styles = StyleSheet.create({
   datePickerDone: {
     color: colors.primary,
     fontSize: 14,
+    fontWeight: '700',
+  },
+  datePickerDoneDisabled: {
+    color: colors.textLight,
+  },
+  calendarNavigation: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+  },
+  calendarNavigationButton: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calendarNavigationTitle: {
+    minHeight: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  calendarNavigationTitleText: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  calendarGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: 12,
+    paddingBottom: 8,
+  },
+  calendarCell: {
+    width: '14.2857%',
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calendarChoiceCell: {
+    width: '25%',
+  },
+  calendarWeekdayCell: {
+    height: 30,
+  },
+  calendarWeekdayText: {
+    color: colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  calendarCellSelected: {
+    borderRadius: 21,
+    backgroundColor: colors.primary,
+  },
+  calendarCellText: {
+    color: colors.text,
+    fontSize: 13,
+  },
+  calendarCellTextSelected: {
+    color: colors.white,
     fontWeight: '700',
   },
   genderOptions: {

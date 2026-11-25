@@ -37,6 +37,17 @@ const getQuantity = (item) =>
 const getProductName = (item) =>
   item.product_name || item.product?.name || item.product_id || '—';
 
+const getLowStockThreshold = (item, defaultThreshold) => {
+  const threshold = Number(
+    item.attributes?.low_stock_threshold ??
+      defaultThreshold ??
+      10
+  );
+  return Number.isFinite(threshold) && threshold >= 0
+    ? threshold
+    : 10;
+};
+
 export default function Inventory() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -47,6 +58,8 @@ export default function Inventory() {
 const [stockFilter, setStockFilter] = useState('all');
 
   const [stockItems, setStockItems] = useState([]);
+  const [defaultLowStockThreshold, setDefaultLowStockThreshold] =
+    useState(null);
   const [stockLoading, setStockLoading] = useState(true);
   const [stockError, setStockError] = useState('');
   const [stockSearch, setStockSearch] = useState('');
@@ -66,8 +79,9 @@ const [stockFilter, setStockFilter] = useState('all');
   const query = stockSearch.trim().toLowerCase();
 
   return stockItems.filter((item) => {
-    const threshold = Number(
-      item.attributes?.low_stock_threshold ?? 10
+    const threshold = getLowStockThreshold(
+      item,
+      defaultLowStockThreshold
     );
     const quantity = Number(item.stock_quantity ?? 0);
 
@@ -93,18 +107,24 @@ const [stockFilter, setStockFilter] = useState('all');
 
     return matchesSearch && matchesFilter;
   });
-}, [stockItems, stockSearch, stockFilter]);
+}, [
+  stockItems,
+  stockSearch,
+  stockFilter,
+  defaultLowStockThreshold,
+]);
 
   const lowStockCount = useMemo(
     () =>
       stockItems.filter((item) => {
-        const threshold = Number(
-          item.attributes?.low_stock_threshold ?? 10
+        const threshold = getLowStockThreshold(
+          item,
+          defaultLowStockThreshold
         );
 
         return Number(item.stock_quantity ?? 0) <= threshold;
       }).length,
-    [stockItems]
+    [stockItems, defaultLowStockThreshold]
   );
 
   // Load current stock.
@@ -124,6 +144,10 @@ const [stockFilter, setStockFilter] = useState('all');
         if (active) {
           setStockItems(
             Array.isArray(result) ? result : result?.items || []
+          );
+          const threshold = result?.default_low_stock_threshold;
+          setDefaultLowStockThreshold(
+            threshold == null ? null : Number(threshold)
           );
         }
       } catch (requestError) {
@@ -327,7 +351,7 @@ const [stockFilter, setStockFilter] = useState('all');
   max-height: calc(100vh - 40px);
   overflow-y: auto;
   padding: 28px;
-  border: 1px solid #E2ECE0;
+  border: 1px solid #E7EAE2;
   border-radius: 20px;
   background: #FFFFFF;
   box-shadow: 0 24px 70px rgba(18, 61, 43, 0.22);
@@ -345,7 +369,7 @@ const [stockFilter, setStockFilter] = useState('all');
 
 .inventory-page .transaction-detail-item {
   padding: 15px 16px;
-  border: 1px solid #E2ECE0;
+  border: 1px solid #E7EAE2;
   border-radius: 12px;
   background: var(--page-background);
 }
@@ -419,7 +443,7 @@ const [stockFilter, setStockFilter] = useState('all');
   margin-bottom: 18px;
   border-radius: 12px;
   background: #FAF9F4;
-  border: 1px solid #E2ECE0;
+  border: 1px solid #E7EAE2;
   color: #716F68;
   font-size: 13px;
   line-height: 1.7;
@@ -474,9 +498,9 @@ const [stockFilter, setStockFilter] = useState('all');
 }
 
 .inventory-page .transaction-incoming {
-  background: #DCFCE7 !important;
-  color: #15803D !important;
-  border: 1px solid #BBF7D0 !important;
+  background: #EDF6EB !important;
+  color: #28653F !important;
+  border: 1px solid #B7D9AD !important;
   border-radius: 9999px !important;
   padding: 4px 12px !important;
   font-size: 11.5px !important;
@@ -691,8 +715,9 @@ const [stockFilter, setStockFilter] = useState('all');
               <tbody>
                 {filteredStock.map((item) => {
                   const quantity = Number(item.stock_quantity ?? 0);
-                  const threshold = Number(
-                    item.attributes?.low_stock_threshold ?? 10
+                  const threshold = getLowStockThreshold(
+                    item,
+                    defaultLowStockThreshold
                   );
 
                   return (

@@ -53,6 +53,7 @@ import {
   updateFAQStatus,
   deleteFAQ,
 } from '../services/adminService';
+import CalendarDatePicker from '../components/CalendarDatePicker.jsx';
 
 /* ============================================================
    CONSTANTS
@@ -2733,8 +2734,8 @@ export default function ContentManagement() {
               padding: '6px 11px',
               borderRadius: 999,
               background: '#F3F7F1',
-              border: '1px solid #DCE8D9',
-              color: '#276345',
+              border: '1px solid #E5EBE4',
+              color: '#2E6950',
               fontSize: 11,
               fontWeight: 700,
               letterSpacing: '0.08em',
@@ -3162,7 +3163,7 @@ export default function ContentManagement() {
               style={{
                 padding: 22,
                 background: '#FFFFFF',
-                border: '1px solid #E2E7DF',
+                border: '1px solid #E7EAE2',
                 borderRadius: 18,
                 boxShadow: '0 8px 28px rgba(18,61,43,0.05)',
               }}
@@ -3219,7 +3220,7 @@ export default function ContentManagement() {
                       key={campaign.id || campaign.storage_path}
                       style={{
                         overflow: 'hidden',
-                        border: '1px solid #E2E7DF',
+                        border: '1px solid #E7EAE2',
                         borderRadius: 14,
                         background: '#FFFFFF',
                       }}
@@ -3369,7 +3370,7 @@ export default function ContentManagement() {
               style={{
                 padding: 22,
                 background: '#FFFFFF',
-                border: '1px solid #E2E7DF',
+                border: '1px solid #E7EAE2',
                 borderRadius: 18,
                 boxShadow: '0 8px 28px rgba(18,61,43,0.05)',
               }}
@@ -3486,7 +3487,7 @@ export default function ContentManagement() {
                       key={item.storage_path}
                       style={{
                         overflow: 'hidden',
-                        border: '1px solid #E2E7DF',
+                        border: '1px solid #E7EAE2',
                         borderRadius: 14,
                         background: '#FFFFFF',
                       }}
@@ -3643,7 +3644,7 @@ export default function ContentManagement() {
               style={{
                 padding: 22,
                 background: '#FFFFFF',
-                border: '1px solid #E2E7DF',
+                border: '1px solid #E7EAE2',
                 borderRadius: 18,
                 boxShadow: '0 8px 28px rgba(18,61,43,0.05)',
               }}
@@ -3738,7 +3739,7 @@ export default function ContentManagement() {
                       key={banner.id}
                       style={{
                         overflow: 'hidden',
-                        border: '1px solid #E2E7DF',
+                        border: '1px solid #E7EAE2',
                         borderRadius: 14,
                         background: '#FFFFFF',
                       }}
@@ -3948,7 +3949,7 @@ function WebHeroBannerManagement({
           style={{
             marginTop: 18,
             background: '#FFFFFF',
-            border: '1px solid #E2E7DF',
+            border: '1px solid #E7EAE2',
             borderRadius: 18,
             overflow: 'hidden',
             boxShadow: '0 8px 28px rgba(18,61,43,0.05)',
@@ -4043,24 +4044,24 @@ function WebHeroBannerManagement({
                     ))}
                   </select>
                 </FormField>
-                <FormField label="Start Date">
-                  <input
-                    name="starts_at"
-                    type="datetime-local"
-                    value={form.starts_at}
-                    onChange={handleChange}
-                    style={inputStyle}
-                  />
-                </FormField>
-                <FormField label="End Date">
-                  <input
-                    name="ends_at"
-                    type="datetime-local"
-                    value={form.ends_at}
-                    onChange={handleChange}
-                    style={inputStyle}
-                  />
-                </FormField>
+                <CalendarDatePicker
+                  label="Start Date"
+                  value={form.starts_at}
+                  onChange={(value) =>
+                    handleChange({ target: { name: 'starts_at', value } })
+                  }
+                  includeTime
+                  style={inputStyle}
+                />
+                <CalendarDatePicker
+                  label="End Date"
+                  value={form.ends_at}
+                  onChange={(value) =>
+                    handleChange({ target: { name: 'ends_at', value } })
+                  }
+                  includeTime
+                  style={inputStyle}
+                />
               </div>
 
               <FormActions
@@ -4421,24 +4422,24 @@ function WebHeroEditModal({
                 gap: 14,
               }}
             >
-              <FormField label="Start Date">
-                <input
-                  name="starts_at"
-                  type="datetime-local"
-                  value={form.starts_at}
-                  onChange={handleChange}
-                  style={inputStyle}
-                />
-              </FormField>
-              <FormField label="End Date">
-                <input
-                  name="ends_at"
-                  type="datetime-local"
-                  value={form.ends_at}
-                  onChange={handleChange}
-                  style={inputStyle}
-                />
-              </FormField>
+              <CalendarDatePicker
+                label="Start Date"
+                value={form.starts_at}
+                onChange={(value) =>
+                  handleChange({ target: { name: 'starts_at', value } })
+                }
+                includeTime
+                style={inputStyle}
+              />
+              <CalendarDatePicker
+                label="End Date"
+                value={form.ends_at}
+                onChange={(value) =>
+                  handleChange({ target: { name: 'ends_at', value } })
+                }
+                includeTime
+                style={inputStyle}
+              />
             </div>
           </div>
 
@@ -4815,24 +4816,24 @@ function WebMainPromoEditModal({
                 gap: 14,
               }}
             >
-              <FormField label="Start Date">
-                <input
-                  type="datetime-local"
-                  name="starts_at"
-                  value={form.starts_at}
-                  onChange={handleChange}
-                  style={inputStyle}
-                />
-              </FormField>
-              <FormField label="End Date">
-                <input
-                  type="datetime-local"
-                  name="ends_at"
-                  value={form.ends_at}
-                  onChange={handleChange}
-                  style={inputStyle}
-                />
-              </FormField>
+              <CalendarDatePicker
+                label="Start Date"
+                value={form.starts_at}
+                onChange={(value) =>
+                  handleChange({ target: { name: 'starts_at', value } })
+                }
+                includeTime
+                style={inputStyle}
+              />
+              <CalendarDatePicker
+                label="End Date"
+                value={form.ends_at}
+                onChange={(value) =>
+                  handleChange({ target: { name: 'ends_at', value } })
+                }
+                includeTime
+                style={inputStyle}
+              />
             </div>
           </div>
 
@@ -5328,22 +5329,20 @@ function WebShopByNeedCreateModal({
                 gap: 14,
               }}
             >
-              <FormField label="Start Date">
-                <input
-                  type="datetime-local"
-                  value={startsAt}
-                  onChange={(event) => setStartsAt(event.target.value)}
-                  style={inputStyle}
-                />
-              </FormField>
-              <FormField label="End Date">
-                <input
-                  type="datetime-local"
-                  value={endsAt}
-                  onChange={(event) => setEndsAt(event.target.value)}
-                  style={inputStyle}
-                />
-              </FormField>
+              <CalendarDatePicker
+                label="Start Date"
+                value={startsAt}
+                onChange={setStartsAt}
+                includeTime
+                style={inputStyle}
+              />
+              <CalendarDatePicker
+                label="End Date"
+                value={endsAt}
+                onChange={setEndsAt}
+                includeTime
+                style={inputStyle}
+              />
             </div>
           </div>
 
@@ -5790,7 +5789,7 @@ function PlatformSelection({
       >
         <div style={{ position: 'absolute', width: 170, height: 170, borderRadius: '50%', background: 'rgba(255,255,255,0.42)', top: -65, left: -55 }} />
         <div style={{ position: 'relative', zIndex: 2, width: '100%' }}>
-          <div style={{ width: 56, height: 56, borderRadius: 16, background: '#FFFFFF', color: '#276345', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 18, boxShadow: '0 6px 16px rgba(18,61,43,0.08)' }}>
+          <div style={{ width: 56, height: 56, borderRadius: 16, background: '#FFFFFF', color: '#2E6950', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 18, boxShadow: '0 6px 16px rgba(18,61,43,0.08)' }}>
             <MessageCircle size={28} />
           </div>
           <h3 style={{ margin: 0, fontSize: 22, lineHeight: 1.25, fontWeight: 700, color: '#111827' }}>FAQ Management</h3>
@@ -5846,7 +5845,7 @@ function AppHomeSections({
           marginBottom: 16,
           padding: '18px 22px',
           background: '#FFFFFF',
-          border: '1px solid #E2E7DF',
+          border: '1px solid #E7EAE2',
           borderRadius: 16,
           boxShadow: '0 8px 28px rgba(18,61,43,0.05)',
         }}
@@ -5874,7 +5873,7 @@ function AppHomeSections({
         className="app-home-sections-card"
         style={{
           background: '#FFFFFF',
-          border: '1px solid #E2E7DF',
+          border: '1px solid #E7EAE2',
           borderRadius: 18,
           padding: 24,
           boxShadow: '0 8px 28px rgba(18,61,43,0.05)',
@@ -5931,7 +5930,7 @@ function AppHomeSections({
                   gap: 14,
                   minHeight: 76,
                   padding: '13px 15px',
-                  border: '1px solid #E2E7DF',
+                  border: '1px solid #E7EAE2',
                   borderRadius: 14,
                   background: '#FFFFFF',
                   cursor: 'grab',
@@ -5945,7 +5944,7 @@ function AppHomeSections({
                     height: 34,
                     borderRadius: 9,
                     background: '#F2F6F1',
-                    color: '#276345',
+                    color: '#2E6950',
                     display: 'grid',
                     placeItems: 'center',
                     fontSize: 12,
@@ -6135,7 +6134,7 @@ function AppHeaderCategoriesModal({
                     alignItems: 'center',
                     gap: 14,
                     padding: '12px 14px',
-                    border: '1px solid #E2E7DF',
+                    border: '1px solid #E7EAE2',
                     borderRadius: 12,
                   }}
                 >
@@ -6166,7 +6165,7 @@ function AppHeaderCategoriesModal({
                     <>
                       <span
                         style={{
-                          color: hasBanner ? '#276345' : '#858A84',
+                          color: hasBanner ? '#2E6950' : '#858A84',
                           fontSize: 11,
                           whiteSpace: 'nowrap',
                         }}
@@ -6186,7 +6185,7 @@ function AppHeaderCategoriesModal({
                   {isSaving && (
                     <Loader2
                       size={16}
-                      color="#276345"
+                      color="#2E6950"
                       aria-label="Saving category"
                     />
                   )}
@@ -6255,7 +6254,7 @@ function WebHomeSections({
         className="web-home-sections-card"
         style={{
           background: '#FFFFFF',
-          border: '1px solid #E2E7DF',
+          border: '1px solid #E7EAE2',
           borderRadius: 18,
           padding: 24,
           boxShadow: '0 8px 28px rgba(18,61,43,0.05)',
@@ -6326,7 +6325,7 @@ function WebHomeSections({
                     gap: 14,
                     minHeight: 82,
                     padding: '13px 15px',
-                    border: '1px solid #E2E7DF',
+                    border: '1px solid #E7EAE2',
                     borderRadius: 14,
                     background: '#FFFFFF',
                     boxShadow: '0 4px 14px rgba(18,61,43,0.035)',
@@ -6346,7 +6345,7 @@ function WebHomeSections({
                       height: 34,
                       borderRadius: 9,
                       background: '#F2F6F1',
-                      color: '#276345',
+                      color: '#2E6950',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -6429,11 +6428,11 @@ function WebHomeSections({
                       onClick={() => onEdit(section)}
                       disabled={saving}
                       style={{
-                        border: '1px solid #DCE8D9',
+                        border: '1px solid #E5EBE4',
                         borderRadius: 9,
                         padding: '9px 12px',
-                        background: '#F7FAF6',
-                        color: '#276345',
+                        background: '#F8FAF7',
+                        color: '#2E6950',
                         fontSize: 11,
                         fontWeight: 700,
                         whiteSpace: 'nowrap',
@@ -6665,7 +6664,7 @@ function ExploreCategoriesEditor({
             <section
               style={{
                 padding: 20,
-                border: '1px solid #E2E7DF',
+                border: '1px solid #E7EAE2',
                 borderRadius: 14,
                 background: '#FFFFFF',
               }}
@@ -6700,7 +6699,7 @@ function ExploreCategoriesEditor({
             <section
               style={{
                 padding: 20,
-                border: '1px solid #E2E7DF',
+                border: '1px solid #E7EAE2',
                 borderRadius: 14,
                 background: '#FFFFFF',
               }}
@@ -6721,7 +6720,7 @@ function ExploreCategoriesEditor({
                     alignItems: 'center',
                     gap: 12,
                     padding: 12,
-                    border: '1px solid #E2E7DF',
+                    border: '1px solid #E7EAE2',
                     borderRadius: 10,
                   }}
                 >
@@ -6733,7 +6732,7 @@ function ExploreCategoriesEditor({
                       placeItems: 'center',
                       borderRadius: 8,
                       background: '#F1F7F0',
-                      color: '#276345',
+                      color: '#2E6950',
                       fontSize: 12,
                       fontWeight: 700,
                     }}
@@ -7140,7 +7139,7 @@ function HomepageCardsEditor({
               style={{
                 marginBottom: 12,
                 padding: 14,
-                border: '1px solid #E2E7DF',
+                border: '1px solid #E7EAE2',
                 borderRadius: 12,
                 background: '#FFFFFF',
               }}
@@ -7618,7 +7617,7 @@ function ContentSectionEditor({
               alignItems: 'start',
             }}
           >
-          <form onSubmit={saveSection} style={{ display: 'grid', gap: 14, padding: 20, border: '1px solid #E2E7DF', borderRadius: 14, background: '#FFFFFF' }}>
+          <form onSubmit={saveSection} style={{ display: 'grid', gap: 14, padding: 20, border: '1px solid #E7EAE2', borderRadius: 14, background: '#FFFFFF' }}>
             {[
               ['section_key', 'Section Key', 'text'],
               ['section_type', 'Section Type', 'text'],
@@ -7643,14 +7642,14 @@ function ContentSectionEditor({
             {jsonError && <Alert type="error" message={jsonError} />}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 6 }}><button type="button" onClick={onClose} style={{ padding: '9px 14px', borderRadius: 9, border: '1px solid #D9E0D6', background: '#FFFFFF', cursor: 'pointer' }}>Cancel</button><button type="submit" disabled={saving} style={{ padding: '9px 16px', borderRadius: 9, border: 'none', background: 'var(--brand-primary)', color: '#FFFFFF', fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer' }}>{saving ? 'Saving...' : 'Save Section'}</button></div>
           </form>
-          <section style={{ padding: 20, border: '1px solid #E2E7DF', borderRadius: 14, background: '#FFFFFF' }}>
+          <section style={{ padding: 20, border: '1px solid #E7EAE2', borderRadius: 14, background: '#FFFFFF' }}>
             <h3 style={{ margin: '0 0 14px', color: 'var(--brand-primary)', fontSize: 16 }}>Existing Section Items</h3>
             {(section?.items || []).length === 0 ? (
               <p style={{ margin: 0, color: '#77746C', fontSize: 12 }}>Save this section before adding content items.</p>
             ) : (
               <div style={{ display: 'grid', gap: 8 }}>
                 {section.items.map((item) => (
-                  <div key={item.id} style={{ padding: 12, border: '1px solid #E2E7DF', borderRadius: 10 }}>
+                  <div key={item.id} style={{ padding: 12, border: '1px solid #E7EAE2', borderRadius: 10 }}>
                     <div style={{ color: 'var(--brand-primary)', fontSize: 12, fontWeight: 700 }}>{item.title || item.item_key || item.item_type || 'Untitled item'}</div>
                     <div style={{ marginTop: 4, color: '#858A84', fontSize: 10 }}>{item.item_type || 'item'} · {item.publish_status || 'draft'} · Order {item.sort_order ?? 0}</div>
                   </div>
@@ -7663,24 +7662,24 @@ function ContentSectionEditor({
 
         {mode === 'items' && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20, alignItems: 'start' }}>
-            <section style={{ padding: 18, border: '1px solid #E2E7DF', borderRadius: 14, background: '#FFFFFF' }}>
+            <section style={{ padding: 18, border: '1px solid #E7EAE2', borderRadius: 14, background: '#FFFFFF' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <div><div style={{ color: 'var(--brand-primary)', fontSize: 14, fontWeight: 700 }}>Section Items</div><div style={{ color: '#77746C', fontSize: 11 }}>Manage the content records belonging to this section.</div></div>
-              <button type="button" onClick={resetItemForm} style={{ padding: '8px 12px', borderRadius: 9, border: '1px solid #C9D7C5', background: '#F5F9F4', color: '#276345', fontWeight: 700, fontSize: 11, cursor: 'pointer' }}>Add Item</button>
+              <button type="button" onClick={resetItemForm} style={{ padding: '8px 12px', borderRadius: 9, border: '1px solid #C9D7C5', background: '#F5F9F4', color: '#2E6950', fontWeight: 700, fontSize: 11, cursor: 'pointer' }}>Add Item</button>
             </div>
 
             <div style={{ display: 'grid', gap: 8, marginBottom: 20 }}>
               {(section?.items || []).map((item) => (
-                <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 12, border: '1px solid #E2E7DF', borderRadius: 10 }}>
+                <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 12, border: '1px solid #E7EAE2', borderRadius: 10 }}>
                   <div style={{ flex: 1, minWidth: 0 }}><div style={{ color: 'var(--brand-primary)', fontSize: 12, fontWeight: 700 }}>{item.title || item.item_key || item.item_type || 'Untitled item'}</div><div style={{ color: '#858A84', fontSize: 10, marginTop: 4 }}>{item.item_type || 'item'} · {item.publish_status || 'draft'} · Order {item.sort_order ?? 0}</div></div>
-                  <button type="button" onClick={() => editItem(item)} style={{ width: 34, height: 34, border: '1px solid #DCE8D9', borderRadius: 8, background: '#F7FAF6', color: '#276345', cursor: 'pointer' }}><Pencil size={14} /></button>
+                  <button type="button" onClick={() => editItem(item)} style={{ width: 34, height: 34, border: '1px solid #E5EBE4', borderRadius: 8, background: '#F8FAF7', color: '#2E6950', cursor: 'pointer' }}><Pencil size={14} /></button>
                   <button type="button" onClick={() => onDeleteItem(item.id)} style={{ width: 34, height: 34, border: '1px solid #F0C7C3', borderRadius: 8, background: '#FFF6F5', color: '#A3332A', cursor: 'pointer' }}><Trash2 size={14} /></button>
                 </div>
               ))}
             </div>
             </section>
 
-            <form onSubmit={saveItem} style={{ display: 'grid', gap: 12, padding: 18, border: '1px solid #E2E7DF', borderRadius: 14, background: '#FFFFFF' }}>
+            <form onSubmit={saveItem} style={{ display: 'grid', gap: 12, padding: 18, border: '1px solid #E7EAE2', borderRadius: 14, background: '#FFFFFF' }}>
               {[
                 ['item_type', 'Item Type'], ['title', 'Title'], ['subtitle', 'Subtitle'], ['description', 'Description'], ['eyebrow', 'Eyebrow'],
                 ['image_url', 'Image URL'], ['mobile_image_url', 'Mobile Image URL'], ['video_url', 'Video URL'], ['alt_text', 'Alt Text'],
@@ -7955,7 +7954,7 @@ function ShopByNeedSectionEditor({
         <form onSubmit={save}>
           <section
             style={{
-              border: '1px solid #E2E7DF',
+              border: '1px solid #E7EAE2',
               borderRadius: 14,
               padding: 14,
               background: '#FCFDFC',
@@ -7982,7 +7981,7 @@ function ShopByNeedSectionEditor({
               <div
                 key={card.id || `shop-by-need-${index}`}
                 style={{
-                  border: '1px solid #E2E7DF',
+                  border: '1px solid #E7EAE2',
                   borderRadius: 12,
                   padding: 14,
                   marginBottom: 10,
@@ -8003,7 +8002,7 @@ function ShopByNeedSectionEditor({
                       height: 30,
                       borderRadius: 8,
                       background: '#F1F7F0',
-                      color: '#276345',
+                      color: '#2E6950',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -8202,7 +8201,7 @@ function BannerTypeSelection({
       <section
         style={{
           background: '#FFFFFF',
-          border: '1px solid #E2E7DF',
+          border: '1px solid #E7EAE2',
           borderRadius: 18,
           padding: 24,
           boxShadow:
@@ -8282,7 +8281,7 @@ function NavigationCard({
         textAlign: 'left',
         padding: 20,
         borderRadius: 16,
-        border: '1px solid #E2E7DF',
+        border: '1px solid #E7EAE2',
         background: '#FFFFFF',
         cursor: 'pointer',
         transition: 'all 0.2s ease',
@@ -8301,7 +8300,7 @@ function NavigationCard({
       }}
       onMouseLeave={(event) => {
         event.currentTarget.style.borderColor =
-          '#E2E7DF';
+          '#E7EAE2';
 
         event.currentTarget.style.transform =
           'translateY(0)';
@@ -8318,8 +8317,8 @@ function NavigationCard({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: '#EAF3E8',
-          color: '#276345',
+          background: '#EDF4EB',
+          color: '#2E6950',
           marginBottom: 14,
         }}
       >
@@ -8351,7 +8350,7 @@ function NavigationCard({
       <div
         style={{
           marginTop: 15,
-          color: '#276345',
+          color: '#2E6950',
           fontSize: 11,
           fontWeight: 700,
         }}
@@ -8485,7 +8484,7 @@ function AppBannerManagement({
       <section
         style={{
           background: '#FFFFFF',
-          border: '1px solid #E2E7DF',
+          border: '1px solid #E7EAE2',
           borderRadius: 18,
           overflow: 'hidden',
           boxShadow:
@@ -8517,8 +8516,8 @@ function AppBannerManagement({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: '#EAF3E8',
-                color: '#276345',
+                background: '#EDF4EB',
+                color: '#2E6950',
               }}
             >
               <ImagePlus size={19} />
@@ -8646,33 +8645,25 @@ function AppBannerManagement({
                 </select>
               </FormField>
 
-              <FormField label="Start Date">
-                <input
-                  name="starts_at"
-                  type="datetime-local"
-                  value={
-                    form.starts_at
-                  }
-                  onChange={
-                    handleChange
-                  }
-                  style={inputStyle}
-                />
-              </FormField>
+              <CalendarDatePicker
+                label="Start Date"
+                value={form.starts_at}
+                onChange={(value) =>
+                  handleChange({ target: { name: 'starts_at', value } })
+                }
+                includeTime
+                style={inputStyle}
+              />
 
-              <FormField label="End Date">
-                <input
-                  name="ends_at"
-                  type="datetime-local"
-                  value={
-                    form.ends_at
-                  }
-                  onChange={
-                    handleChange
-                  }
-                  style={inputStyle}
-                />
-              </FormField>
+              <CalendarDatePicker
+                label="End Date"
+                value={form.ends_at}
+                onChange={(value) =>
+                  handleChange({ target: { name: 'ends_at', value } })
+                }
+                includeTime
+                style={inputStyle}
+              />
             </div>
 
             <FormActions
@@ -8764,7 +8755,7 @@ function CategoryBannerManagement({
       <section
         style={{
           background: '#FFFFFF',
-          border: '1px solid #E2E7DF',
+          border: '1px solid #E7EAE2',
           borderRadius: 18,
           overflow: 'hidden',
           boxShadow:
@@ -8796,8 +8787,8 @@ function CategoryBannerManagement({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: '#EAF3E8',
-                color: '#276345',
+                background: '#EDF4EB',
+                color: '#2E6950',
               }}
             >
               <LayoutGrid size={19} />
@@ -8923,33 +8914,29 @@ function CategoryBannerManagement({
                 </select>
               </FormField>
 
-              <FormField label="Start Date">
-                <input
-                  name="starts_at"
-                  type="datetime-local"
-                  value={
-                    categoryForm.starts_at
-                  }
-                  onChange={
-                    handleCategoryChange
-                  }
-                  style={inputStyle}
-                />
-              </FormField>
+              <CalendarDatePicker
+                label="Start Date"
+                value={categoryForm.starts_at}
+                onChange={(value) =>
+                  handleCategoryChange({
+                    target: { name: 'starts_at', value },
+                  })
+                }
+                includeTime
+                style={inputStyle}
+              />
 
-              <FormField label="End Date">
-                <input
-                  name="ends_at"
-                  type="datetime-local"
-                  value={
-                    categoryForm.ends_at
-                  }
-                  onChange={
-                    handleCategoryChange
-                  }
-                  style={inputStyle}
-                />
-              </FormField>
+              <CalendarDatePicker
+                label="End Date"
+                value={categoryForm.ends_at}
+                onChange={(value) =>
+                  handleCategoryChange({
+                    target: { name: 'ends_at', value },
+                  })
+                }
+                includeTime
+                style={inputStyle}
+              />
             </div>
 
             {/* IMAGE */}
@@ -9051,7 +9038,7 @@ function ImageUploadBox({
           : 210,
         borderRadius: 15,
         border: dragActive
-          ? '2px solid #276345'
+          ? '2px solid #2E6950'
           : '1.5px dashed #C9D7C6',
         background: dragActive
           ? '#F2F8F0'
@@ -9195,8 +9182,8 @@ function ImageUploadBox({
               alignItems: 'center',
               justifyContent:
                 'center',
-              background: '#EAF3E8',
-              color: '#276345',
+              background: '#EDF4EB',
+              color: '#2E6950',
             }}
           >
             <UploadCloud
@@ -9272,7 +9259,7 @@ function ExistingBanners({
     <section
       style={{
         background: '#FFFFFF',
-        border: '1px solid #E2E7DF',
+        border: '1px solid #E7EAE2',
         borderRadius: 18,
         overflow: 'hidden',
         boxShadow:
@@ -9381,7 +9368,7 @@ function ExistingCategoryBanners({
     <section
       style={{
         background: '#FFFFFF',
-        border: '1px solid #E2E7DF',
+        border: '1px solid #E7EAE2',
         borderRadius: 18,
         overflow: 'hidden',
         boxShadow:
@@ -9482,7 +9469,7 @@ function BannerCard({
     <article
       style={{
         border:
-          '1px solid #E2E7DF',
+          '1px solid #E7EAE2',
         borderRadius: 14,
         overflow: 'hidden',
         background: '#FFFFFF',
@@ -9840,8 +9827,8 @@ function SectionHeader({
           borderRadius: 999,
           background: '#F3F7F1',
           border:
-            '1px solid #DCE8D9',
-          color: '#276345',
+            '1px solid #E5EBE4',
+          color: '#2E6950',
           fontSize: 11,
           fontWeight: 700,
           whiteSpace:
@@ -9933,7 +9920,7 @@ function LoadingState() {
         style={{
           animation:
             'banner-spin 0.9s linear infinite',
-          color: '#276345',
+          color: '#2E6950',
         }}
       />
 
@@ -9984,8 +9971,8 @@ function EmptyState({
             'center',
           justifyContent:
             'center',
-          background: '#EAF3E8',
-          color: '#276345',
+          background: '#EDF4EB',
+          color: '#2E6950',
           marginBottom: 12,
         }}
       >
@@ -10028,7 +10015,7 @@ function ComingSoon({
       style={{
         background: '#FFFFFF',
         border:
-          '1px solid #E2E7DF',
+          '1px solid #E7EAE2',
         borderRadius: 18,
         padding: 50,
         textAlign: 'center',
@@ -10048,8 +10035,8 @@ function ComingSoon({
             'center',
           justifyContent:
             'center',
-          background: '#EAF3E8',
-          color: '#276345',
+          background: '#EDF4EB',
+          color: '#2E6950',
         }}
       >
         <Images size={27} />
@@ -10121,7 +10108,7 @@ function StatCard({
         borderRadius: 14,
         background: '#FFFFFF',
         border:
-          '1px solid #E2E7DF',
+          '1px solid #E7EAE2',
         display: 'flex',
         alignItems:
           'center',
@@ -10140,8 +10127,8 @@ function StatCard({
             'center',
           justifyContent:
             'center',
-          background: '#EAF3E8',
-          color: '#276345',
+          background: '#EDF4EB',
+          color: '#2E6950',
           flexShrink: 0,
         }}
       >
@@ -10296,7 +10283,7 @@ function CategoryCampaignManagement({
         <p
           style={{
             margin: '0 0 6px',
-            color: '#276345',
+            color: '#2E6950',
             fontSize: 11,
             fontWeight: 700,
             letterSpacing: '0.08em',
@@ -10927,10 +10914,10 @@ function FAQManagement({ onBack }) {
   return (
     <div>
       <BackButton label="Back to Content Management" onClick={onBack} />
-      <section style={{ background: '#FFFFFF', border: '1px solid #E2E7DF', borderRadius: 18, padding: 24, boxShadow: '0 8px 28px rgba(18,61,43,0.05)', marginBottom: 20 }}>
+      <section style={{ background: '#FFFFFF', border: '1px solid #E7EAE2', borderRadius: 18, padding: 24, boxShadow: '0 8px 28px rgba(18,61,43,0.05)', marginBottom: 20 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
           <div>
-            <div style={{ width: 48, height: 48, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#EAF3E8', color: '#276345', marginBottom: 14 }}><MessageCircle size={24} /></div>
+            <div style={{ width: 48, height: 48, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#EDF4EB', color: '#2E6950', marginBottom: 14 }}><MessageCircle size={24} /></div>
             <h2 style={{ margin: 0, fontSize: 20, color: 'var(--brand-primary)' }}>FAQ Management</h2>
             <p style={{ margin: '6px 0 0', color: '#77746C', fontSize: 13 }}>Manage customer questions and approved answers.</p>
           </div>
@@ -10947,14 +10934,14 @@ function FAQManagement({ onBack }) {
       </section>
       {error && <div style={{ marginBottom: 20, padding: 14, borderRadius: 12, background: '#FFF4F4', border: '1px solid #F0D3D3', color: '#A33A3A', fontSize: 13 }}>{error}</div>}
       {actionError && !isEditorOpen && <div role="alert" style={{ marginBottom: 16, padding: 14, borderRadius: 12, background: '#FFF4F4', border: '1px solid #F0D3D3', color: '#A33A3A', fontSize: 13 }}>{actionError}</div>}
-      {successMessage && <div role="status" style={{ marginBottom: 16, padding: 14, borderRadius: 12, background: '#EAF3E8', border: '1px solid #CFE0CC', color: '#276345', fontSize: 13 }}>{successMessage}</div>}
-      <section style={{ background: '#FFFFFF', border: '1px solid #E2E7DF', borderRadius: 18, padding: 20, marginBottom: 20 }}>
+      {successMessage && <div role="status" style={{ marginBottom: 16, padding: 14, borderRadius: 12, background: '#EDF4EB', border: '1px solid #CFE0CC', color: '#2E6950', fontSize: 13 }}>{successMessage}</div>}
+      <section style={{ background: '#FFFFFF', border: '1px solid #E7EAE2', borderRadius: 18, padding: 20, marginBottom: 20 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <button type="button" onClick={() => setSelectedCategory('all')} style={{ padding: '9px 15px', borderRadius: 999, border: selectedCategory === 'all' ? '1px solid #276345' : '1px solid #DCE4D9', background: selectedCategory === 'all' ? '#EAF3E8' : '#FFFFFF', color: selectedCategory === 'all' ? '#276345' : '#66645E', fontWeight: 700, cursor: 'pointer' }}>All FAQs</button>
-          {categories.map((category) => <button key={category.id} type="button" onClick={() => setSelectedCategory(category.id)} style={{ padding: '9px 15px', borderRadius: 999, border: String(selectedCategory) === String(category.id) ? '1px solid #276345' : '1px solid #DCE4D9', background: String(selectedCategory) === String(category.id) ? '#EAF3E8' : '#FFFFFF', color: String(selectedCategory) === String(category.id) ? '#276345' : '#66645E', fontWeight: 600, cursor: 'pointer' }}>{category.name}</button>)}
+          <button type="button" onClick={() => setSelectedCategory('all')} style={{ padding: '9px 15px', borderRadius: 999, border: selectedCategory === 'all' ? '1px solid #2E6950' : '1px solid #E7EAE2', background: selectedCategory === 'all' ? '#EDF4EB' : '#FFFFFF', color: selectedCategory === 'all' ? '#2E6950' : '#66645E', fontWeight: 700, cursor: 'pointer' }}>All FAQs</button>
+          {categories.map((category) => <button key={category.id} type="button" onClick={() => setSelectedCategory(category.id)} style={{ padding: '9px 15px', borderRadius: 999, border: String(selectedCategory) === String(category.id) ? '1px solid #2E6950' : '1px solid #E7EAE2', background: String(selectedCategory) === String(category.id) ? '#EDF4EB' : '#FFFFFF', color: String(selectedCategory) === String(category.id) ? '#2E6950' : '#66645E', fontWeight: 600, cursor: 'pointer' }}>{category.name}</button>)}
         </div>
       </section>
-      <section style={{ background: '#FFFFFF', border: '1px solid #E2E7DF', borderRadius: 18, overflow: 'hidden' }}>
+      <section style={{ background: '#FFFFFF', border: '1px solid #E7EAE2', borderRadius: 18, overflow: 'hidden' }}>
         {loading ? <div style={{ padding: 50, textAlign: 'center', color: '#77746C' }}>Loading FAQs...</div> : filteredFAQs.length === 0 ? <div style={{ padding: 50, textAlign: 'center', color: '#77746C' }}>No FAQs found.</div> : filteredFAQs.map((faq) => (
           <div key={faq.id} style={{ padding: 20, borderBottom: '1px solid #EDF0EB' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 20, flexWrap: 'wrap' }}>
@@ -10964,7 +10951,7 @@ function FAQManagement({ onBack }) {
                   <span style={{ padding: '4px 8px', borderRadius: 999, background: '#F3F4E7', color: '#52624E', fontSize: 10, fontWeight: 700 }}>
                     {faq.faq_categories?.name || categories.find((category) => String(category.id) === String(faq.category_id))?.name || 'Uncategorized'}
                   </span>
-                  <span style={{ height: 'fit-content', padding: '5px 10px', borderRadius: 999, background: faq.is_active ? '#EAF3E8' : '#F3F3F1', color: faq.is_active ? '#276345' : '#77746C', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>{faq.is_active ? 'Active' : 'Inactive'}</span>
+                  <span style={{ height: 'fit-content', padding: '5px 10px', borderRadius: 999, background: faq.is_active ? '#EDF4EB' : '#F3F3F1', color: faq.is_active ? '#2E6950' : '#77746C', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>{faq.is_active ? 'Active' : 'Inactive'}</span>
                 </div>
                 <p style={{ margin: '8px 0 0', color: '#716F68', fontSize: 13, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{faq.answer}</p>
                 {Array.isArray(faq.keywords) && faq.keywords.length > 0 && (
@@ -10979,7 +10966,7 @@ function FAQManagement({ onBack }) {
                   title="Edit FAQ"
                   aria-label={`Edit FAQ: ${faq.question}`}
                   onClick={() => openEditFAQ(faq)}
-                  style={{ width: 36, height: 36, border: '1px solid #DCE8D9', borderRadius: 9, background: '#F7FAF6', color: '#276345', cursor: 'pointer' }}
+                  style={{ width: 36, height: 36, border: '1px solid #E5EBE4', borderRadius: 9, background: '#F8FAF7', color: '#2E6950', cursor: 'pointer' }}
                 >
                   <Pencil size={15} />
                 </button>
@@ -10987,7 +10974,7 @@ function FAQManagement({ onBack }) {
                   type="button"
                   disabled={updatingFAQId === faq.id}
                   onClick={() => handleToggleFAQStatus(faq)}
-                  style={{ minHeight: 36, padding: '0 10px', border: '1px solid #DCE4D9', borderRadius: 9, background: '#FFFFFF', color: '#52624E', fontSize: 11, fontWeight: 700, cursor: updatingFAQId === faq.id ? 'wait' : 'pointer' }}
+                  style={{ minHeight: 36, padding: '0 10px', border: '1px solid #E7EAE2', borderRadius: 9, background: '#FFFFFF', color: '#52624E', fontSize: 11, fontWeight: 700, cursor: updatingFAQId === faq.id ? 'wait' : 'pointer' }}
                 >
                   {updatingFAQId === faq.id
                     ? 'Saving...'
@@ -11058,7 +11045,7 @@ function FAQManagement({ onBack }) {
                 required
                 value={faqForm.category_id}
                 onChange={(event) => updateFAQField('category_id', event.target.value)}
-                style={{ display: 'block', boxSizing: 'border-box', width: '100%', minHeight: 42, marginTop: 7, padding: '8px 11px', border: '1px solid #DCE4D9', borderRadius: 9, background: '#FFFFFF', color: '#24352B', font: 'inherit' }}
+                style={{ display: 'block', boxSizing: 'border-box', width: '100%', minHeight: 42, marginTop: 7, padding: '8px 11px', border: '1px solid #E7EAE2', borderRadius: 9, background: '#FFFFFF', color: '#24352B', font: 'inherit' }}
               >
                 <option value="" disabled>Select a category</option>
                 {categories.map((category) => (
@@ -11077,7 +11064,7 @@ function FAQManagement({ onBack }) {
                 value={faqForm.question}
                 onChange={(event) => updateFAQField('question', event.target.value)}
                 placeholder="Enter the customer question"
-                style={{ display: 'block', boxSizing: 'border-box', width: '100%', minHeight: 42, marginTop: 7, padding: '9px 11px', border: '1px solid #DCE4D9', borderRadius: 9, color: '#24352B', font: 'inherit' }}
+                style={{ display: 'block', boxSizing: 'border-box', width: '100%', minHeight: 42, marginTop: 7, padding: '9px 11px', border: '1px solid #E7EAE2', borderRadius: 9, color: '#24352B', font: 'inherit' }}
               />
             </label>
 
@@ -11089,7 +11076,7 @@ function FAQManagement({ onBack }) {
                 value={faqForm.answer}
                 onChange={(event) => updateFAQField('answer', event.target.value)}
                 placeholder="Write a clear answer for customers"
-                style={{ display: 'block', boxSizing: 'border-box', width: '100%', marginTop: 7, padding: '10px 11px', border: '1px solid #DCE4D9', borderRadius: 9, color: '#24352B', font: 'inherit', lineHeight: 1.5, resize: 'vertical' }}
+                style={{ display: 'block', boxSizing: 'border-box', width: '100%', marginTop: 7, padding: '10px 11px', border: '1px solid #E7EAE2', borderRadius: 9, color: '#24352B', font: 'inherit', lineHeight: 1.5, resize: 'vertical' }}
               />
             </label>
 
@@ -11099,7 +11086,7 @@ function FAQManagement({ onBack }) {
                 value={faqForm.keywords}
                 onChange={(event) => updateFAQField('keywords', event.target.value)}
                 placeholder="Separate keywords with commas"
-                style={{ display: 'block', boxSizing: 'border-box', width: '100%', minHeight: 42, marginTop: 7, padding: '9px 11px', border: '1px solid #DCE4D9', borderRadius: 9, color: '#24352B', font: 'inherit' }}
+                style={{ display: 'block', boxSizing: 'border-box', width: '100%', minHeight: 42, marginTop: 7, padding: '9px 11px', border: '1px solid #E7EAE2', borderRadius: 9, color: '#24352B', font: 'inherit' }}
               />
             </label>
 
@@ -11110,7 +11097,7 @@ function FAQManagement({ onBack }) {
                   type="number"
                   value={faqForm.priority}
                   onChange={(event) => updateFAQField('priority', event.target.value)}
-                  style={{ display: 'block', boxSizing: 'border-box', width: '100%', minHeight: 42, marginTop: 7, padding: '9px 11px', border: '1px solid #DCE4D9', borderRadius: 9, color: '#24352B', font: 'inherit' }}
+                  style={{ display: 'block', boxSizing: 'border-box', width: '100%', minHeight: 42, marginTop: 7, padding: '9px 11px', border: '1px solid #E7EAE2', borderRadius: 9, color: '#24352B', font: 'inherit' }}
                 />
               </label>
               <label style={{ display: 'block', color: '#344239', fontSize: 12, fontWeight: 700 }}>
@@ -11119,7 +11106,7 @@ function FAQManagement({ onBack }) {
                   type="number"
                   value={faqForm.sort_order}
                   onChange={(event) => updateFAQField('sort_order', event.target.value)}
-                  style={{ display: 'block', boxSizing: 'border-box', width: '100%', minHeight: 42, marginTop: 7, padding: '9px 11px', border: '1px solid #DCE4D9', borderRadius: 9, color: '#24352B', font: 'inherit' }}
+                  style={{ display: 'block', boxSizing: 'border-box', width: '100%', minHeight: 42, marginTop: 7, padding: '9px 11px', border: '1px solid #E7EAE2', borderRadius: 9, color: '#24352B', font: 'inherit' }}
                 />
               </label>
             </div>
@@ -11129,7 +11116,7 @@ function FAQManagement({ onBack }) {
                 type="checkbox"
                 checked={faqForm.is_active}
                 onChange={(event) => updateFAQField('is_active', event.target.checked)}
-                style={{ width: 16, height: 16, accentColor: '#276345' }}
+                style={{ width: 16, height: 16, accentColor: '#2E6950' }}
               />
               Active — visible in the customer chatbot
             </label>

@@ -19,7 +19,7 @@ import Returns from './modules/Returns.jsx';
 import Inventory from './modules/Inventory.jsx';
 import Reviews from './modules/Reviews.jsx';
 import Finance from './modules/Finance.jsx';
-import Reports from './modules/Reports.jsx';
+import VendorPayoutDetails from './modules/VendorPayoutDetails.jsx';
 import Settings from './modules/Settings.jsx';
 import Login from './modules/Login.jsx';
 import Coupons from './modules/Coupons.jsx';
@@ -129,13 +129,18 @@ function AdminLayout({ onLogout }) {
             />
 
             <Route
+              path="/admin/finance/payouts/:settlementId"
+              element={<VendorPayoutDetails />}
+            />
+
+            <Route
               path="/admin/finance"
               element={<Finance />}
             />
 
             <Route
-              path="/admin/reports"
-              element={<Reports />}
+              path="/admin/settings"
+              element={<Settings />}
             />
 
             <Route
@@ -151,11 +156,6 @@ function AdminLayout({ onLogout }) {
             <Route
               path="/admin/support"
               element={<Support />}
-            />
-
-            <Route
-              path="/admin/settings"
-              element={<Settings />}
             />
 
             <Route
@@ -185,7 +185,7 @@ function AdminLayout({ onLogout }) {
 }
 
 export default function App() {
-  const [token] = useState(() => {
+  const [token, setToken] = useState(() => {
     const storedToken = getAdminToken();
 
     if (storedToken && isAdminTokenExpired(storedToken)) {
@@ -197,25 +197,21 @@ export default function App() {
   });
 
   const handleLogin = () => {
-    window.location.href = '/#/admin/dashboard';
+    setToken(getAdminToken());
   };
 
   const handleLogout = () => {
     setAdminToken('');
-    window.location.href = '/';
+    setToken('');
   };
-
-  if (!token) {
-    return (
-      <HashRouter>
-        <Login onLogin={handleLogin} />
-      </HashRouter>
-    );
-  }
 
   return (
     <HashRouter>
-      <AdminLayout onLogout={handleLogout} />
+      {token ? (
+        <AdminLayout onLogout={handleLogout} />
+      ) : (
+        <Login onLogin={handleLogin} />
+      )}
     </HashRouter>
   );
 }

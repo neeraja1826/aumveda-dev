@@ -8,7 +8,6 @@ const resources = {
   orders: '/admin/orders',
   inventory: '/admin/inventory/transactions',
   reviews: '/admin/reviews',
-  settings: '/admin/settings',
   support: '/admin/support/tickets',
 };
 
@@ -26,34 +25,31 @@ function dispatchAdminNotificationsUpdated() {
 export const getDashboardSummary = () =>
   apiRequest('/admin/dashboard/summary');
 
-export const getReportsOverview = () =>
-  apiRequest('/admin/reports/overview');
+export const getSiteSettings = () =>
+  apiRequest('/admin/settings');
+
+const editableSettingKeys = new Set([
+  'branding',
+  'inventory.low_stock_threshold',
+]);
+
+export function updateSiteSetting(settingKey, changes) {
+  if (!editableSettingKeys.has(settingKey)) {
+    throw new Error(`Unsupported site setting: ${settingKey}`);
+  }
+
+  return apiRequest(
+    `/admin/settings/${encodeURIComponent(settingKey)}`,
+    {
+      method: 'PATCH',
+      body: changes instanceof FormData
+        ? changes
+        : JSON.stringify(changes),
+    }
+  );
+}
 
 export function getResource(resource, params = {}) {
-  if (resource === 'finance') {
-    const section = params.section || 'payments';
-    const query = new URLSearchParams(params.query || {});
-    const queryString = query.toString();
-
-    return apiRequest(
-      `/admin/finance/${section}${
-        queryString ? `?${queryString}` : ''
-      }`
-    );
-  }
-
-  if (resource === 'reports') {
-    const report = params.report || 'orders';
-    const query = new URLSearchParams(params.query || {});
-    const queryString = query.toString();
-
-    return apiRequest(
-      `/admin/reports/${report}${
-        queryString ? `?${queryString}` : ''
-      }`
-    );
-  }
-
   const path = resources[resource];
 
   if (!path) {
@@ -69,6 +65,73 @@ export function getResource(resource, params = {}) {
     `${path}${queryString ? `?${queryString}` : ''}`
   );
 }
+
+const financeSections = new Set([
+  'vendor-ledger',
+  'vendor-payouts',
+  'vendor-payouts/overview',
+]);
+
+export function getFinanceRecords(section, params = {}) {
+  if (!financeSections.has(section)) {
+    throw new Error(`Unsupported finance section: ${section}`);
+  }
+
+  const query = new URLSearchParams(params);
+  const queryString = query.toString();
+
+  return apiRequest(
+    `/admin/finance/${section}${
+      queryString ? `?${queryString}` : ''
+    }`
+  );
+}
+
+export function getFinanceSummary(params = {}) {
+  const query = new URLSearchParams(params);
+  const queryString = query.toString();
+
+  return apiRequest(
+    `/admin/finance/summary${
+      queryString ? `?${queryString}` : ''
+    }`
+  );
+}
+
+export const getVendorPayoutEligibility = (vendorId) =>
+  apiRequest(
+    `/admin/finance/vendor-payouts/eligibility/${encodeURIComponent(
+      vendorId
+    )}`
+  );
+
+export const getVendorPayoutSettlement = (settlementId) =>
+  apiRequest(
+    `/admin/finance/vendor-payouts/settlements/${encodeURIComponent(
+      settlementId
+    )}`
+  );
+
+export const createVendorPayout = (payload) =>
+  apiRequest('/admin/finance/vendor-payouts', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+
+export const createVendorBill = (payload) =>
+  apiRequest('/admin/finance/vendor-bills', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+
+export const updateVendorBillStatus = (billId, status) =>
+  apiRequest(
+    `/admin/finance/vendor-bills/${encodeURIComponent(billId)}/status`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }
+  );
 
 /* ============================================================
    CATEGORIES
@@ -325,6 +388,17 @@ export const adjustInventoryStock = (
 export const getOrderDetails = (orderId) =>
   apiRequest(
     `/admin/orders/${encodeURIComponent(orderId)}`
+  );
+
+export const markCodPaymentSuccessful = (orderId) =>
+  apiRequest(
+    `/admin/orders/${encodeURIComponent(orderId)}/payment-status`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({
+        payment_status: 'paid',
+      }),
+    }
   );
 
 /* ============================================================

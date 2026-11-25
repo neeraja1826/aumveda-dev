@@ -1,28 +1,31 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Eye, RefreshCw, X, Settings as SettingsIcon } from 'lucide-react';
+import { Boxes, Image, RefreshCw, Save, Settings as SettingsIcon } from 'lucide-react';
 
-import { getResource } from '../services/adminService.js';
 import { AyurvedicHeroBanner } from '../components/AyurvedicDoodles.jsx';
+import {
+  getSiteSettings,
+  updateSiteSetting,
+} from '../services/adminService.js';
 
-function formatSettingValue(value) {
+const BRANDING_KEY = 'branding';
+const INVENTORY_THRESHOLD_KEY = 'inventory.low_stock_threshold';
+const MAX_LOGO_SIZE = 10 * 1024 * 1024;
+const LOGO_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
+
+function formatValue(value) {
   if (value == null || value === '') return '—';
-
-  if (typeof value === 'boolean') {
-    return value ? 'Enabled' : 'Disabled';
-  }
-
-  if (typeof value === 'object') {
-    return JSON.stringify(value, null, 2);
-  }
-
+  if (typeof value === 'boolean') return value ? 'Enabled' : 'Disabled';
+  if (typeof value === 'object') return JSON.stringify(value, null, 2);
   return String(value);
 }
 
 function formatDate(value) {
   if (!value) return '—';
-
   const date = new Date(value);
-
   return Number.isNaN(date.getTime())
     ? '—'
     : date.toLocaleString('en-IN', {
@@ -34,40 +37,60 @@ function formatDate(value) {
       });
 }
 
-function getSettingName(item) {
-  return item.key || item.name || item.id || 'Unnamed setting';
-}
-
-function getSettingValue(item) {
-  return item.value ?? item.setting_value ?? item.config_value ?? null;
-}
-
-function getSettings(result) {
-  if (Array.isArray(result)) return result;
-  if (Array.isArray(result?.items)) return result.items;
-  if (Array.isArray(result?.data)) return result.data;
-  return [];
+function findSetting(items, key) {
+  return items.find((item) => item.setting_key === key);
 }
 
 export default function Settings() {
   const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [brandingDraft, setBrandingDraft] = useState({
+    site_name: '',
+    logo_url: '',
+    favicon_url: '',
+  });
+  const [logoFile, setLogoFile] = useState(null);
+  const [logoPreview, setLogoPreview] = useState('');
+  const [thresholdDraft, setThresholdDraft] = useState('');
   const [search, setSearch] = useState('');
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [savingKey, setSavingKey] = useState('');
   const [reload, setReload] = useState(0);
-  const [selectedSetting, setSelectedSetting] = useState(null);
 
   useEffect(() => {
     let active = true;
 
-    setLoading(true);
-    setError('');
-
-    getResource('settings')
+    getSiteSettings()
       .then((result) => {
-        if (active) {
-          setItems(getSettings(result));
-        }
+        if (!active) return;
+
+        const nextItems = Array.isArray(result?.items)
+          ? result.items
+          : [];
+        const brandingValue =
+          findSetting(nextItems, BRANDING_KEY)?.setting_value ?? {};
+        const thresholdValue =
+          findSetting(nextItems, INVENTORY_THRESHOLD_KEY)?.setting_value;
+
+        setItems(nextItems);
+        setBrandingDraft({
+          site_name:
+            typeof brandingValue.site_name === 'string'
+              ? brandingValue.site_name
+              : '',
+          logo_url:
+            typeof brandingValue.logo_url === 'string'
+              ? brandingValue.logo_url
+              : '',
+          favicon_url:
+            typeof brandingValue.favicon_url === 'string'
+              ? brandingValue.favicon_url
+              : '',
+        });
+        setThresholdDraft(
+          thresholdValue == null ? '' : String(thresholdValue)
+        );
       })
       .catch((requestError) => {
         if (active) {
@@ -85,648 +108,581 @@ export default function Settings() {
     };
   }, [reload]);
 
-  const filteredItems = useMemo(() => {
+  const otherSettings = useMemo(() => {
     const query = search.trim().toLowerCase();
-
-    if (!query) return items;
-
-    return items.filter((item) =>
-      [
-        getSettingName(item),
-        formatSettingValue(getSettingValue(item)),
-        item.description,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-        .includes(query)
-    );
+    return items
+      .filter(
+        (item) =>
+          item.setting_key !== BRANDING_KEY &&
+          item.setting_key !== INVENTORY_THRESHOLD_KEY
+      )
+      .filter((item) => {
+        if (!query) return true;
+        return `${item.setting_key ?? ''} ${formatValue(item.setting_value)}`
+          .toLowerCase()
+          .includes(query);
+      });
   }, [items, search]);
 
-  function openSettingDetails(setting) {
-    setSelectedSetting(setting);
-  }
+  const replaceSetting = (updatedItem) => {
+    setItems((current) => {
+      const exists = current.some(
+        (item) => item.setting_key === updatedItem.setting_key
+      );
+      return exists
+        ? current.map((item) =>
+            item.setting_key === updatedItem.setting_key
+              ? updatedItem
+              : item
+          )
+        : [...current, updatedItem];
+    });
+  };
 
-  function closeSettingDetails() {
-    setSelectedSetting(null);
-  }
+  const handleLogoFileChange = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!LOGO_TYPES.has(file.type)) {
+      setError('Choose a JPG, PNG, or WebP logo image.');
+      event.target.value = '';
+      return;
+    }
+    if (file.size > MAX_LOGO_SIZE) {
+      setError('Logo images must be smaller than 10 MB.');
+      event.target.value = '';
+      return;
+    }
+
+    setError('');
+    setSuccess('');
+    setLogoFile(file);
+    setLogoPreview('');
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setLogoPreview(reader.result);
+      }
+    };
+    reader.onerror = () => {
+      setError('Unable to preview the selected logo image.');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveBranding = async (event) => {
+    event.preventDefault();
+    setSavingKey(BRANDING_KEY);
+    setError('');
+    setSuccess('');
+
+    try {
+      const formData = new FormData();
+      formData.append('site_name', brandingDraft.site_name);
+      formData.append('logo_url', brandingDraft.logo_url);
+      formData.append('favicon_url', brandingDraft.favicon_url);
+      if (logoFile) {
+        formData.append('logo_file', logoFile);
+      }
+
+      const result = await updateSiteSetting(BRANDING_KEY, formData);
+      replaceSetting(result.item);
+      setBrandingDraft({
+        site_name: result.item.setting_value.site_name,
+        logo_url: result.item.setting_value.logo_url,
+        favicon_url: result.item.setting_value.favicon_url,
+      });
+      setLogoFile(null);
+      setLogoPreview('');
+      setSuccess('Branding settings saved.');
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to save branding settings.');
+    } finally {
+      setSavingKey('');
+    }
+  };
+
+  const handleSaveThreshold = async (event) => {
+    event.preventDefault();
+    const threshold = Number(thresholdDraft);
+
+    if (
+      !Number.isInteger(threshold) ||
+      threshold < 0 ||
+      threshold > 100000
+    ) {
+      setError('Enter a whole-number threshold between 0 and 100,000.');
+      setSuccess('');
+      return;
+    }
+
+    setSavingKey(INVENTORY_THRESHOLD_KEY);
+    setError('');
+    setSuccess('');
+
+    try {
+      const result = await updateSiteSetting(
+        INVENTORY_THRESHOLD_KEY,
+        { setting_value: threshold }
+      );
+      replaceSetting(result.item);
+      setThresholdDraft(String(result.item.setting_value));
+      setSuccess('Inventory threshold saved.');
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to save the inventory threshold.');
+    } finally {
+      setSavingKey('');
+    }
+  };
+
+  const handleRefresh = () => {
+    setLoading(true);
+    setError('');
+    setSuccess('');
+    setLogoFile(null);
+    setLogoPreview('');
+    setReload((value) => value + 1);
+  };
 
   return (
     <section className="module-page settings-page">
+      <AyurvedicHeroBanner
+        eyebrow="SITE CONFIGURATION"
+        title="Settings"
+        description="Manage brand identity and the default inventory alert threshold."
+        badgeText="Editable"
+        doodle="leaf"
+      >
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={handleRefresh}
+          disabled={loading || Boolean(savingKey)}
+        >
+          <RefreshCw size={15} />
+          Refresh
+        </button>
+      </AyurvedicHeroBanner>
+
+      {error && <div className="error-state" role="alert">{error}</div>}
+      {success && <div className="settings-success" role="status">{success}</div>}
+
+      {loading ? (
+        <div className="empty-state">Loading site settings…</div>
+      ) : (
+        <>
+          <div className="settings-grid">
+            <section className="settings-card branding-card">
+              <div className="settings-card-heading">
+                <span className="settings-icon"><Image size={18} /></span>
+                <div>
+                  <h2>Brand identity</h2>
+                  <p>Update the name and public logo assets used across the storefront.</p>
+                </div>
+              </div>
+
+              <form className="settings-form" onSubmit={handleSaveBranding}>
+                <label>
+                  Site name
+                  <input
+                    type="text"
+                    maxLength={100}
+                    value={brandingDraft.site_name}
+                    disabled={Boolean(savingKey)}
+                    onChange={(event) =>
+                      setBrandingDraft((current) => ({
+                        ...current,
+                        site_name: event.target.value,
+                      }))
+                    }
+                    required
+                  />
+                </label>
+                <label>
+                  Logo URL
+                  <input
+                    type="url"
+                    maxLength={2048}
+                    value={brandingDraft.logo_url}
+                    disabled={Boolean(savingKey)}
+                    onChange={(event) => {
+                      setBrandingDraft((current) => ({
+                        ...current,
+                        logo_url: event.target.value,
+                      }));
+                      setLogoFile(null);
+                      setLogoPreview('');
+                    }}
+                  />
+                </label>
+                <div className="settings-logo-picker">
+                  {(logoPreview || brandingDraft.logo_url) && (
+                    <img
+                      className="settings-logo-preview"
+                      src={logoPreview || brandingDraft.logo_url}
+                      alt="Brand logo preview"
+                    />
+                  )}
+                  <label className="settings-gallery-button">
+                    <Image size={15} />
+                    Choose from gallery
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleLogoFileChange}
+                      disabled={Boolean(savingKey)}
+                    />
+                  </label>
+                  <span>
+                    {logoFile
+                      ? `${logoFile.name} selected`
+                      : 'JPG, PNG, or WebP · up to 10 MB'}
+                  </span>
+                </div>
+                <label>
+                  Favicon URL
+                  <input
+                    type="url"
+                    maxLength={2048}
+                    value={brandingDraft.favicon_url}
+                    disabled={Boolean(savingKey)}
+                    onChange={(event) =>
+                      setBrandingDraft((current) => ({
+                        ...current,
+                        favicon_url: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+                <div className="settings-form-footer">
+                  <span>
+                    {formatDate(findSetting(items, BRANDING_KEY)?.updated_at)}
+                  </span>
+                  <button
+                    type="submit"
+                    className="primary-button"
+                    disabled={Boolean(savingKey)}
+                  >
+                    <Save size={15} />
+                    {savingKey === BRANDING_KEY ? 'Saving…' : 'Save branding'}
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            <section className="settings-card threshold-card">
+              <div className="settings-card-heading">
+                <span className="settings-icon"><Boxes size={18} /></span>
+                <div>
+                  <h2>Inventory alerts</h2>
+                  <p>Default low-stock level when a product has no custom threshold.</p>
+                </div>
+              </div>
+
+              <form className="settings-form" onSubmit={handleSaveThreshold}>
+                <label>
+                  Low-stock threshold
+                  <div className="threshold-input-wrap">
+                    <input
+                      type="number"
+                      min="0"
+                      max="100000"
+                      step="1"
+                      value={thresholdDraft}
+                      disabled={Boolean(savingKey)}
+                      onChange={(event) =>
+                        setThresholdDraft(event.target.value)
+                      }
+                      required
+                    />
+                    <span>units</span>
+                  </div>
+                </label>
+                <div className="settings-form-footer">
+                  <span>
+                    {formatDate(
+                      findSetting(items, INVENTORY_THRESHOLD_KEY)?.updated_at
+                    )}
+                  </span>
+                  <button
+                    type="submit"
+                    className="primary-button"
+                    disabled={Boolean(savingKey)}
+                  >
+                    <Save size={15} />
+                    {savingKey === INVENTORY_THRESHOLD_KEY
+                      ? 'Saving…'
+                      : 'Save threshold'}
+                  </button>
+                </div>
+              </form>
+            </section>
+          </div>
+
+          <section className="settings-card other-settings-card">
+            <div className="other-settings-heading">
+              <div className="settings-card-heading">
+                <span className="settings-icon"><SettingsIcon size={18} /></span>
+                <div>
+                  <h2>Other settings</h2>
+                  <p>{otherSettings.length} other settings loaded from site configuration.</p>
+                </div>
+              </div>
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search settings"
+                aria-label="Search other settings"
+              />
+            </div>
+
+            {otherSettings.length ? (
+              <div className="other-settings-list">
+                {otherSettings.map((item) => (
+                  <article className="other-setting-row" key={item.setting_key}>
+                    <div className="other-setting-name">
+                      <strong>{item.setting_key}</strong>
+                      <small>Updated {formatDate(item.updated_at)}</small>
+                    </div>
+                    <pre>{formatValue(item.setting_value)}</pre>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p className="settings-empty">
+                {search
+                  ? 'No other settings match your search.'
+                  : 'There are no additional site settings.'}
+              </p>
+            )}
+          </section>
+        </>
+      )}
+
       <style>{`
-        .settings-page {
-          color: #26352D;
-        }
-
-        .settings-page .settings-toolbar {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          flex-wrap: wrap;
-          gap: 12px;
-          padding: 15px 18px;
-          border-bottom: 1px solid #edf0eb;
-        }
-
-        .settings-page .settings-count {
-          color: #777f78;
-          font-size: 12px;
-        }
-
-        .settings-page .settings-controls {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 9px;
-        }
-
-        .settings-page .settings-controls input {
-          width: 240px;
-          min-width: 0;
-          min-height: 42px;
-          padding: 0 14px;
-          border: 1px solid #D5E4D2;
-          border-radius: 10px;
-          background: #FFFFFF;
-          color: var(--brand-primary);
-          font: inherit;
-          font-size: 13px;
-          transition: border-color 0.15s, box-shadow 0.15s;
-        }
-
-        .settings-page .settings-controls input:focus {
-          border-color: #276345;
-          box-shadow: 0 0 0 3px rgba(39, 99, 69, 0.12);
-          outline: none;
-        }
-
-        .settings-page .settings-refresh,
-        .settings-page .settings-retry {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 6px;
-          min-height: 42px;
-          padding: 0 16px;
-          border: 1px solid #D5E4D2;
-          border-radius: 10px;
-          background: #FFFFFF;
-          color: var(--brand-primary);
-          font: inherit;
-          font-size: 12.5px;
-          font-weight: 600;
-          cursor: pointer;
-          transition: all 0.18s ease;
-        }
-
-        .settings-page .settings-refresh:hover,
-        .settings-page .settings-retry:hover {
-          background: var(--page-background);
-          border-color: #276345;
-          transform: translateY(-1px);
-        }
-
-        .settings-page .settings-refresh:disabled {
-          opacity: 0.6;
-          cursor: not-allowed;
-        }
-
-        .settings-page .settings-key {
-          min-width: 150px;
-          color: #344b39;
-          font-size: 12px;
-          font-weight: 650;
-          overflow-wrap: anywhere;
-        }
-
-        .settings-page .settings-description {
-          margin-top: 5px;
-          color: #858d85;
-          font-size: 11px;
-          line-height: 1.5;
-        }
-
-        .settings-page .settings-value {
-          min-width: 220px;
-          max-width: 500px;
-          color: #59665b;
-          font-size: 12px;
-          line-height: 1.6;
-          white-space: pre-wrap;
-          overflow-wrap: anywhere;
-        }
-
-        .settings-page .settings-date {
-          min-width: 125px;
-          color: #737d73;
-          font-size: 12px;
-        }
-
-        .settings-page .settings-action {
-          width: 120px;
-        }
-
-        .settings-page .settings-view-button {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 6px;
-          padding: 8px 11px;
-          border: 1px solid #dce4d8;
-          border-radius: 8px;
-          background: #fff;
-          color: #365340;
-          font-size: 12px;
-          font-weight: 600;
-          cursor: pointer;
-        }
-
-        .settings-page .settings-view-button:hover {
-          background: #f4f7f2;
-          border-color: #bfcfc0;
-        }
-
-        .settings-page .settings-note {
-          display: flex;
-          align-items: flex-start;
-          gap: 9px;
-          margin: 14px 0 0;
-          padding: 12px 14px;
-          border: 1px solid #e3e8df;
-          border-radius: 9px;
-          background: #f7f8f4;
-          color: #687366;
-          font-size: 11px;
-          line-height: 1.6;
-        }
-
-        .settings-page .settings-error {
-          padding: 20px;
-          color: #a13d3d;
-          font-size: 13px;
-        }
-
-        .settings-page .settings-empty {
-          padding: 40px 18px;
-          text-align: center;
-        }
-
-        .settings-page .settings-empty h3 {
-          margin: 12px 0 6px;
-          color: #344438;
-          font-size: 16px;
-        }
-
-        .settings-page .settings-empty p {
-          margin: 0;
-          color: #7b847c;
-          font-size: 13px;
-        }
-
-        .settings-modal-overlay {
-          position: fixed;
-          inset: 0;
-          z-index: 1000;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 24px;
-          background: rgba(30, 43, 34, 0.42);
-        }
-
-        .settings-modal {
-          width: min(620px, 100%);
-          max-height: calc(100vh - 48px);
-          overflow-y: auto;
-          border: 1px solid #e1e7df;
-          border-radius: 16px;
-          background: #fff;
-          box-shadow: 0 24px 70px rgba(35, 52, 40, 0.18);
-        }
-
-        .settings-modal-header {
-          display: flex;
-          align-items: flex-start;
-          justify-content: space-between;
-          gap: 18px;
-          padding: 22px 24px;
-          border-bottom: 1px solid #edf0eb;
-        }
-
-        .settings-modal-eyebrow {
-          display: block;
-          margin-bottom: 6px;
-          color: #718074;
-          font-size: 10px;
-          font-weight: 700;
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
-        }
-
-        .settings-modal-header h2 {
-          margin: 0;
-          color: #304337;
-          font-size: 21px;
-          line-height: 1.3;
-          overflow-wrap: anywhere;
-        }
-
-        .settings-modal-close {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          width: 34px;
-          height: 34px;
-          flex-shrink: 0;
-          border: 1px solid #e0e6df;
-          border-radius: 8px;
-          background: #fff;
-          color: #607064;
-          cursor: pointer;
-        }
-
-        .settings-modal-close:hover {
-          background: #f5f7f3;
-        }
-
-        .settings-modal-body {
-          padding: 22px 24px;
-        }
-
-        .settings-modal-icon {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          width: 48px;
-          height: 48px;
-          margin-bottom: 18px;
-          border-radius: 12px;
-          background: #f0f5ef;
-          color: #55715c;
-        }
-
-        .settings-detail-grid {
+        .settings-page { align-content: start; gap: 18px; }
+        .settings-grid {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 16px;
+        }
+        .settings-card {
+          min-width: 0;
+          padding: 20px;
+          background: #fff;
+          border: 1px solid #e3e9e0;
+          border-radius: 16px;
+          box-shadow: 0 6px 20px rgba(18, 61, 43, .04);
+        }
+        .settings-card-heading {
+          display: flex;
+          align-items: flex-start;
           gap: 12px;
-          margin-bottom: 16px;
         }
-
-        .settings-detail {
-          padding: 13px;
-          border: 1px solid #e7ebe5;
-          border-radius: 10px;
-          background: #fafbf9;
+        .settings-icon {
+          display: grid;
+          flex: 0 0 38px;
+          width: 38px;
+          height: 38px;
+          place-items: center;
+          border-radius: 11px;
+          background: #edf6eb;
+          color: var(--brand-primary);
         }
-
-        .settings-detail span {
-          display: block;
-          margin-bottom: 6px;
-          color: #7a847b;
-          font-size: 10px;
-          font-weight: 700;
-          letter-spacing: 0.05em;
-          text-transform: uppercase;
+        .settings-card-heading h2 {
+          margin: 0;
+          color: #23392d;
+          font-size: 16px;
         }
-
-        .settings-detail strong {
-          display: block;
-          color: #36483b;
-          font-size: 13px;
+        .settings-card-heading p {
+          margin: 5px 0 0;
+          color: #78857c;
+          font-size: 12px;
           line-height: 1.5;
+        }
+        .settings-form {
+          display: grid;
+          gap: 14px;
+          margin-top: 20px;
+        }
+        .settings-form label {
+          display: grid;
+          gap: 7px;
+          color: #4e5e54;
+          font-size: 12px;
+          font-weight: 600;
+        }
+        .settings-form input {
+          box-sizing: border-box;
+          width: 100%;
+          min-height: 42px;
+          padding: 0 12px;
+          border: 1px solid #d5e0d1;
+          border-radius: 9px;
+          background: #fff;
+          color: #26352d;
+          font: inherit;
+          font-size: 13px;
+        }
+        .settings-form input:focus, .other-settings-heading input:focus {
+          border-color: #397453;
+          outline: 3px solid rgba(57, 116, 83, .12);
+        }
+        .settings-logo-picker {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 12px;
+          padding: 12px;
+          border: 1px dashed #cbd9c7;
+          border-radius: 10px;
+          background: #fafcf9;
+        }
+        .settings-logo-preview {
+          width: 64px;
+          height: 48px;
+          object-fit: contain;
+          padding: 5px;
+          border: 1px solid #e3e9e0;
+          border-radius: 8px;
+          background: #fff;
+        }
+        .settings-gallery-button {
+          position: relative;
+          display: inline-flex !important;
+          min-height: 36px;
+          align-items: center;
+          gap: 7px !important;
+          padding: 0 11px;
+          border: 1px solid #d5e0d1;
+          border-radius: 8px;
+          background: #fff;
+          color: #355b43 !important;
+          cursor: pointer;
+          font-size: 11px !important;
+        }
+        .settings-gallery-button input {
+          position: absolute;
+          width: 1px;
+          min-width: 0;
+          height: 1px;
+          min-height: 0;
+          padding: 0;
+          border: 0;
+          overflow: hidden;
+          background: transparent;
+          color: transparent;
+          font-size: 0;
+          clip: rect(0, 0, 0, 0);
+          white-space: nowrap;
+          clip-path: inset(50%);
+        }
+        .settings-logo-picker > span {
+          color: #839087;
+          font-size: 10px;
+        }
+        .settings-form-footer {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 12px;
+          padding-top: 4px;
+        }
+        .settings-form-footer > span {
+          color: #839087;
+          font-size: 11px;
+        }
+        .settings-form-footer .primary-button {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+        }
+        .threshold-input-wrap {
+          position: relative;
+          max-width: 220px;
+        }
+        .threshold-input-wrap input { padding-right: 58px; }
+        .threshold-input-wrap span {
+          position: absolute;
+          top: 50%;
+          right: 12px;
+          transform: translateY(-50%);
+          color: #839087;
+          font-size: 11px;
+          font-weight: 500;
+        }
+        .settings-success {
+          padding: 12px 15px;
+          border: 1px solid #c9e2c7;
+          border-radius: 10px;
+          background: #f3faf1;
+          color: #28653f;
+          font-size: 12px;
+        }
+        .other-settings-card { padding: 0; overflow: hidden; }
+        .other-settings-heading {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 14px;
+          padding: 18px 20px;
+          border-bottom: 1px solid #edf0eb;
+        }
+        .other-settings-heading input {
+          box-sizing: border-box;
+          width: min(260px, 100%);
+          min-height: 40px;
+          padding: 0 12px;
+          border: 1px solid #d5e0d1;
+          border-radius: 9px;
+          font: inherit;
+          font-size: 12px;
+        }
+        .other-settings-list { display: grid; }
+        .other-setting-row {
+          display: grid;
+          grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr);
+          align-items: center;
+          gap: 20px;
+          padding: 15px 20px;
+          border-bottom: 1px solid #f0f2ee;
+        }
+        .other-setting-name { display: grid; gap: 5px; }
+        .other-setting-name strong {
+          color: #344b39;
+          font-size: 12px;
           overflow-wrap: anywhere;
         }
-
-        .settings-detail-value {
-          padding: 14px;
-          border: 1px solid #e3e9e0;
-          border-radius: 10px;
-          background: #f7f9f6;
-        }
-
-        .settings-detail-value span {
-          display: block;
-          margin-bottom: 8px;
-          color: #7a847b;
+        .other-setting-name small {
+          color: #879188;
           font-size: 10px;
-          font-weight: 700;
-          letter-spacing: 0.05em;
-          text-transform: uppercase;
         }
-
-        .settings-detail-value pre {
+        .other-setting-row pre {
           margin: 0;
-          max-height: 260px;
-          overflow: auto;
-          color: #455449;
-          font-family: inherit;
+          color: #59665b;
+          font: inherit;
           font-size: 12px;
-          line-height: 1.6;
           white-space: pre-wrap;
           overflow-wrap: anywhere;
         }
-
-        .settings-modal-footer {
-          display: flex;
-          justify-content: flex-end;
-          padding: 16px 24px 20px;
-          border-top: 1px solid #edf0eb;
-        }
-
-        .settings-modal-secondary {
-          padding: 8px 14px;
-          border: 1px solid #dce4d8;
-          border-radius: 8px;
-          background: #fff;
-          color: #405247;
+        .settings-empty {
+          margin: 0;
+          padding: 22px 20px;
+          color: #78857c;
           font-size: 12px;
-          font-weight: 600;
-          cursor: pointer;
         }
-
-        .settings-modal-secondary:hover {
-          background: #f5f7f3;
+        @media (max-width: 760px) {
+          .settings-grid { grid-template-columns: 1fr; }
         }
-
-        @media (max-width: 700px) {
-          .settings-page .settings-toolbar {
-            align-items: stretch;
-            padding: 13px;
-          }
-
-          .settings-page .settings-controls {
-            width: 100%;
-          }
-
-          .settings-page .settings-controls input {
-            flex: 1;
-            width: 100%;
-          }
-
-          .settings-page .settings-value {
-            min-width: 180px;
-          }
-
-          .settings-detail-grid {
-            grid-template-columns: 1fr;
-          }
-
-          .settings-modal-overlay {
-            padding: 12px;
-          }
-
-          .settings-modal-header {
-            padding: 18px;
-          }
-
-          .settings-modal-body {
-            padding: 18px;
-          }
-
-          .settings-modal-footer {
-            padding-left: 18px;
-            padding-right: 18px;
-          }
+        @media (max-width: 520px) {
+          .settings-card { padding: 16px; }
+          .other-setting-row { grid-template-columns: 1fr; gap: 10px; }
         }
       `}</style>
-
-      <AyurvedicHeroBanner
-        eyebrow="AUMVEDA SYSTEM CONFIGURATION"
-        title="Settings & Platform Governance"
-        description="View live store environment variables, regional delivery rules, policy parameters, and security policies."
-        badgeText="Core Governance"
-        doodle="leaf"
-      />
-
-      <div className="module-card">
-        <div className="settings-toolbar">
-          <span className="settings-count">
-            {loading
-              ? 'Loading settings…'
-              : `Showing ${filteredItems.length} of ${items.length} settings`}
-          </span>
-
-          <div className="settings-controls">
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search settings…"
-              aria-label="Search site settings"
-            />
-
-            <button
-              type="button"
-              className="settings-refresh"
-              disabled={loading}
-              onClick={() => setReload((current) => current + 1)}
-            >
-              <RefreshCw size={14} />
-              {loading ? 'Loading…' : 'Refresh'}
-            </button>
-          </div>
-        </div>
-
-        {loading ? (
-          <div className="loading-state">
-            Loading site settings…
-          </div>
-        ) : error ? (
-          <div className="settings-error" role="alert">
-            <div>{error}</div>
-
-            <button
-              type="button"
-              className="settings-retry"
-              onClick={() => setReload((current) => current + 1)}
-            >
-              Try again
-            </button>
-          </div>
-        ) : filteredItems.length === 0 ? (
-          <div className="settings-empty">
-            <SettingsIcon
-              size={42}
-              strokeWidth={1.4}
-              style={{ color: '#9aa795' }}
-            />
-
-            <h3>
-              {items.length === 0
-                ? 'No settings available'
-                : 'No matching settings'}
-            </h3>
-
-            <p>
-              {items.length === 0
-                ? 'The API did not return any site configuration values.'
-                : 'Try a different search term.'}
-            </p>
-          </div>
-        ) : (
-          <div className="table-scroll">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Setting</th>
-                  <th>Value</th>
-                  <th>Last Updated</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {filteredItems.map((item, index) => (
-                  <tr key={item.id ?? item.key ?? index}>
-                    <td>
-                      <div className="settings-key">
-                        {getSettingName(item)}
-                      </div>
-
-                      {item.description && (
-                        <div className="settings-description">
-                          {item.description}
-                        </div>
-                      )}
-                    </td>
-
-                    <td>
-                      <div className="settings-value">
-                        {formatSettingValue(getSettingValue(item))}
-                      </div>
-                    </td>
-
-                    <td>
-                      <div className="settings-date">
-                        {formatDate(item.updated_at)}
-                      </div>
-                    </td>
-
-                    <td className="settings-action">
-                      <button
-                        type="button"
-                        className="settings-view-button"
-                        onClick={() => openSettingDetails(item)}
-                      >
-                        <Eye size={14} />
-                        View
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      <div className="settings-note">
-        <span aria-hidden="true">ⓘ</span>
-        <span>
-          These settings are read-only. Changes are not available through the
-          current admin API.
-        </span>
-      </div>
-
-      {selectedSetting && (
-        <div
-          className="settings-modal-overlay"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              closeSettingDetails();
-            }
-          }}
-        >
-          <div
-            className="settings-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="settings-details-title"
-          >
-            <div className="settings-modal-header">
-              <div>
-                <span className="settings-modal-eyebrow">
-                  Platform Configuration
-                </span>
-
-                <h2 id="settings-details-title">
-                  {getSettingName(selectedSetting)}
-                </h2>
-              </div>
-
-              <button
-                type="button"
-                className="settings-modal-close"
-                onClick={closeSettingDetails}
-                aria-label="Close settings details"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="settings-modal-body">
-              <div className="settings-modal-icon">
-                <SettingsIcon size={23} strokeWidth={1.6} />
-              </div>
-
-              <div className="settings-detail-grid">
-                <div className="settings-detail">
-                  <span>Setting ID</span>
-                  <strong>{selectedSetting.id || '—'}</strong>
-                </div>
-
-                <div className="settings-detail">
-                  <span>Key</span>
-                  <strong>
-                    {selectedSetting.key ||
-                      selectedSetting.name ||
-                      '—'}
-                  </strong>
-                </div>
-
-                <div className="settings-detail">
-                  <span>Last Updated</span>
-                  <strong>
-                    {formatDate(selectedSetting.updated_at)}
-                  </strong>
-                </div>
-
-                <div className="settings-detail">
-                  <span>Status</span>
-                  <strong>Read-only</strong>
-                </div>
-              </div>
-
-              {selectedSetting.description && (
-                <div className="settings-detail" style={{ marginBottom: 12 }}>
-                  <span>Description</span>
-                  <strong>{selectedSetting.description}</strong>
-                </div>
-              )}
-
-              <div className="settings-detail-value">
-                <span>Current Value</span>
-
-                <pre>
-                  {formatSettingValue(
-                    getSettingValue(selectedSetting)
-                  )}
-                </pre>
-              </div>
-            </div>
-
-            <div className="settings-modal-footer">
-              <button
-                type="button"
-                className="settings-modal-secondary"
-                onClick={closeSettingDetails}
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </section>
   );
 }

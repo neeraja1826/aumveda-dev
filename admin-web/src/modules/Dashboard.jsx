@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import { getDashboardSummary } from '../services/adminService.js';
+import {
+  getDashboardSummary,
+  getFinanceSummary,
+} from '../services/adminService.js';
 import {
   AyurvedicHeroBanner,
   AyurvedicLeafDoodle,
@@ -11,33 +14,107 @@ import {
 
 const metrics = [
   ['Products', 'total_products', MortarPestleDoodle, 'Active formulations in catalog'],
+  ['Active products', 'active_products', MortarPestleDoodle, 'Available products in the catalog'],
   ['Orders', 'total_orders', TeaCupDoodle, 'Customer wellness remedy orders'],
+  ['Placed orders', 'placed_orders', TeaCupDoodle, 'Orders awaiting processing'],
+  ['Processing orders', 'processing_orders', TeaCupDoodle, 'Orders currently being fulfilled'],
+  ['Shipped orders', 'shipped_orders', TeaCupDoodle, 'Orders in transit'],
   ['Customers', 'total_customers', LotusFlowerDoodle, 'Registered holistic wellness profiles'],
   ['Vendors', 'total_vendors', BottleTonicDoodle, 'Verified herbal suppliers & partners'],
+  ['Approved vendors', 'approved_vendors', BottleTonicDoodle, 'Approved marketplace partners'],
   ['Pending products', 'pending_products', AyurvedicLeafDoodle, 'Formulations awaiting catalog review'],
   ['Pending vendors', 'pending_vendors', AyurvedicLeafDoodle, 'Supplier accounts to onboard'],
+  ['Paid orders', 'paid_orders', TeaCupDoodle, 'Orders with completed payment'],
+  ['Payment pending', 'pending_payment_orders', AyurvedicLeafDoodle, 'Orders awaiting payment'],
 ];
+
+const financeMetrics = [
+  ['Platform commission', 'commission_total'],
+  ['Refunds recorded', 'refunds_total'],
+  ['Payouts paid', 'paid_payouts_total'],
+  ['Payouts pending', 'outstanding_payouts_total'],
+];
+
+function formatInr(value) {
+  const amount = Number(value);
+  return Number.isFinite(amount)
+    ? new Intl.NumberFormat('en-IN', {
+        style: 'currency',
+        currency: 'INR',
+        maximumFractionDigits: 2,
+      }).format(amount)
+    : '—';
+}
+
+function formatSalesByCurrency(values) {
+  if (!values || typeof values !== 'object' || Array.isArray(values)) {
+    return '—';
+  }
+  const entries = Object.entries(values);
+  if (!entries.length) return '—';
+
+  return entries.map(([currency, value]) => {
+    const amount = Number(value);
+    if (!Number.isFinite(amount)) return `${currency}: —`;
+    try {
+      return new Intl.NumberFormat('en-IN', {
+        style: 'currency',
+        currency,
+        maximumFractionDigits: 2,
+      }).format(amount);
+    } catch {
+      return `${currency} ${amount.toLocaleString('en-IN')}`;
+    }
+  }).join(' · ');
+}
 
 export default function Dashboard() {
   const [summary, setSummary] = useState(null);
+  const [financeSummary, setFinanceSummary] = useState(null);
+  const [financeError, setFinanceError] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
     let active = true;
-    getDashboardSummary()
-      .then((result) => {
-        if (active) setSummary(result);
-      })
-      .catch((requestError) => {
-        if (active) setError(requestError.message);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+
+    Promise.allSettled([
+      getDashboardSummary(),
+      getFinanceSummary(),
+    ]).then(([dashboardResult, financeResult]) => {
+      if (!active) return;
+
+      if (dashboardResult.status === 'fulfilled') {
+        setSummary(dashboardResult.value);
+      } else {
+        setError(
+          dashboardResult.reason.message ||
+          'Unable to load dashboard statistics.'
+        );
+      }
+
+      if (financeResult.status === 'fulfilled') {
+        setFinanceSummary(financeResult.value);
+      } else {
+        setFinanceError(
+          financeResult.reason.message ||
+          'Unable to load finance overview.'
+        );
+      }
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+
     return () => { active = false; };
   }, [reload]);
+
+  const refreshDashboard = () => {
+    setLoading(true);
+    setError('');
+    setFinanceError('');
+    setReload((current) => current + 1);
+  };
 
   return (
     <section className="module-page dashboard-page">
@@ -51,7 +128,7 @@ export default function Dashboard() {
         <button
           type="button"
           className="primary-button dashboard-refresh-button"
-          onClick={() => setReload((current) => current + 1)}
+          onClick={refreshDashboard}
           disabled={loading}
         >
           {loading ? 'Refreshing…' : 'Refresh'}
@@ -71,7 +148,7 @@ export default function Dashboard() {
           <button
             type="button"
             className="secondary-button"
-            onClick={() => setReload((current) => current + 1)}
+            onClick={refreshDashboard}
             disabled={loading}
           >
             Try again
@@ -104,6 +181,42 @@ export default function Dashboard() {
         </div>
       )}
 
+      <section className="dashboard-finance-section">
+        <div className="dashboard-section-heading">
+          <div>
+            <h2>Marketplace & finance overview</h2>
+            <p>Live totals from the admin finance summary.</p>
+          </div>
+        </div>
+        {financeError && (
+          <div className="error-state dashboard-error" role="alert">
+            <span>{financeError}</span>
+          </div>
+        )}
+        {financeSummary && (
+          <div className="dashboard-finance-grid">
+            <article className="dashboard-finance-card dashboard-sales-card">
+              <span>Gross paid sales</span>
+              <strong>
+                {formatSalesByCurrency(
+                  financeSummary.gross_sales_by_currency
+                )}
+              </strong>
+              <small>
+                {Number(financeSummary.gross_sales_order_count ?? 0)
+                  .toLocaleString('en-IN')} paid orders
+              </small>
+            </article>
+            {financeMetrics.map(([label, key]) => (
+              <article className="dashboard-finance-card" key={key}>
+                <span>{label}</span>
+                <strong>{formatInr(financeSummary[key])}</strong>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
       {!loading && !error && !summary && (
         <div className="empty-state">No dashboard summary was returned.</div>
       )}
@@ -130,7 +243,7 @@ export default function Dashboard() {
           justify-content: center;
           padding: 60px 24px;
           background: #FFFFFF;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 18px;
           color: #5F6E64;
           font-size: 13.5px;
@@ -140,8 +253,8 @@ export default function Dashboard() {
         .dashboard-spinner {
           width: 30px;
           height: 30px;
-          border: 3px solid #E8F2E7;
-          border-top-color: #276345;
+          border: 3px solid #E8F0E7;
+          border-top-color: #2E6950;
           border-radius: 50%;
           animation: spin 0.8s linear infinite;
         }
@@ -150,14 +263,61 @@ export default function Dashboard() {
         }
         .dashboard-metrics {
           display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
+          grid-template-columns: repeat(4, minmax(0, 1fr));
           gap: 18px;
+        }
+        .dashboard-finance-section {
+          display: grid;
+          gap: 14px;
+        }
+        .dashboard-section-heading h2 {
+          margin: 0;
+          color: var(--brand-primary);
+          font-family: 'Playfair Display', Georgia, serif;
+          font-size: 22px;
+        }
+        .dashboard-section-heading p {
+          margin: 5px 0 0;
+          color: #78857c;
+          font-size: 12px;
+        }
+        .dashboard-finance-grid {
+          display: grid;
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          gap: 14px;
+        }
+        .dashboard-finance-card {
+          display: flex;
+          min-width: 0;
+          min-height: 110px;
+          flex-direction: column;
+          justify-content: space-between;
+          gap: 9px;
+          padding: 18px;
+          background: #fff;
+          border: 1px solid #e7eae2;
+          border-radius: 14px;
+          box-shadow: 0 4px 16px -2px rgba(18, 61, 43, .04);
+        }
+        .dashboard-finance-card span {
+          color: #68766d;
+          font-size: 12px;
+          font-weight: 600;
+        }
+        .dashboard-finance-card strong {
+          color: var(--brand-primary);
+          font-size: 20px;
+          overflow-wrap: anywhere;
+        }
+        .dashboard-finance-card small {
+          color: #879188;
+          font-size: 11px;
         }
         .dashboard-metric {
           min-height: 148px;
           padding: 22px 24px;
           background: #FFFFFF;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 18px;
           box-shadow: 0 4px 16px -2px rgba(18, 61, 43, 0.04);
           transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.22s, border-color 0.22s;
@@ -193,8 +353,8 @@ export default function Dashboard() {
           letter-spacing: 0.3px;
         }
         .badge-normal {
-          background: #E8F5E9;
-          color: #1B5E20;
+          background: #EDF6EB;
+          color: #28653F;
           border: 1px solid #C8E6C9;
         }
         .badge-pending {
@@ -225,8 +385,8 @@ export default function Dashboard() {
           width: 50px;
           height: 50px;
           border-radius: 15px;
-          background: linear-gradient(135deg, #F4F8F3 0%, #E8F2E7 100%);
-          border: 1.5px solid #CDE2CB;
+          background: linear-gradient(135deg, #F8FAF7 0%, #E8F0E7 100%);
+          border: 1.5px solid #DCEADC;
           box-shadow: 0 2px 8px rgba(18, 61, 43, 0.05);
           transition: transform 0.2s ease;
         }
@@ -245,9 +405,12 @@ export default function Dashboard() {
             grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 14px;
           }
+          .dashboard-finance-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
         }
         @media (max-width: 540px) {
-          .dashboard-metrics {
+          .dashboard-metrics, .dashboard-finance-grid {
             grid-template-columns: 1fr;
           }
         }

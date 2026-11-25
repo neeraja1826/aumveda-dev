@@ -73,7 +73,7 @@ export default function Login({ onLogin }) {
           background: #FFFFFF;
           padding: 40px;
           border-radius: 20px;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           box-shadow: 0 16px 44px -8px rgba(18, 61, 43, 0.08), 0 4px 12px rgba(18, 61, 43, 0.03);
         }
         .aum-login-card h2 {
@@ -101,7 +101,7 @@ export default function Login({ onLogin }) {
           width: 100%;
           margin-top: 8px;
           padding: 13px 15px;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           border-radius: 11px;
           background: #FFFFFF;
           color: var(--brand-primary);
@@ -111,8 +111,8 @@ export default function Login({ onLogin }) {
           transition: border-color 0.15s, box-shadow 0.15s;
         }
         .aum-login-field input:focus {
-          border-color: #276345;
-          box-shadow: 0 0 0 3px rgba(39, 99, 69, 0.15);
+          border-color: #2E6950;
+          box-shadow: 0 0 0 3px rgba(46, 105, 80, 0.15);
         }
         .aum-login-password {
           display: flex;
@@ -125,7 +125,7 @@ export default function Login({ onLogin }) {
         .aum-login-show {
           margin-top: 8px;
           padding: 0 14px;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           border-radius: 11px;
           background: var(--page-background);
           color: var(--brand-primary);
@@ -135,7 +135,7 @@ export default function Login({ onLogin }) {
           transition: background 0.15s;
         }
         .aum-login-show:hover {
-          background: #E8F2E7;
+          background: #E8F0E7;
         }
         .aum-login-submit {
           width: 100%;

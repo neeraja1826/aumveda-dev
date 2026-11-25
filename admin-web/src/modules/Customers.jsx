@@ -894,7 +894,7 @@ export default function Customers() {
         .customers-page .customer-detail-item {
           padding: 16px 18px;
           background: var(--page-background);
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 14px;
         }
 
@@ -919,7 +919,7 @@ export default function Customers() {
           margin-top: 18px;
           padding: 18px 20px;
           background: #FAF9F4;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 14px;
         }
 
@@ -979,10 +979,10 @@ export default function Customers() {
           display: flex;
           align-items: center;
           justify-content: center;
-          background: #E8F2E7;
+          background: #E8F0E7;
           color: var(--brand-primary);
           font-weight: 700;
-          border: 1px solid #CDE2CB;
+          border: 1px solid #DCEADC;
         }
 
         .customers-page .customer-id {
@@ -1056,9 +1056,9 @@ export default function Customers() {
         }
 
         .customers-page .customer-status.active {
-          background: #DCFCE7 !important;
-          color: #15803D !important;
-          border: 1px solid #BBF7D0 !important;
+          background: #EDF6EB !important;
+          color: #28653F !important;
+          border: 1px solid #B7D9AD !important;
         }
 
         .customers-page .customer-status.inactive {
@@ -1129,7 +1129,7 @@ export default function Customers() {
         .customers-page .customer-detail-item {
           padding: 16px 18px;
           background: var(--page-background);
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 14px;
         }
 
@@ -1154,7 +1154,7 @@ export default function Customers() {
           margin-top: 18px;
           padding: 18px 20px;
           background: #FAF9F4;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 14px;
         }
 
@@ -1275,7 +1275,7 @@ export default function Customers() {
 
         .customer-search-field:focus-within {
           border-color: #477A56;
-          box-shadow: 0 0 0 3px rgba(39, 99, 69, 0.1);
+          box-shadow: 0 0 0 3px rgba(46, 105, 80, 0.1);
         }
 
         .customer-search-field input {
@@ -1349,9 +1349,9 @@ export default function Customers() {
 
         .customer-success {
           padding: 11px 14px;
-          border: 1px solid #CDE2CB;
+          border: 1px solid #DCEADC;
           border-radius: 10px;
-          background: #E8F2E7;
+          background: #E8F0E7;
           color: var(--brand-primary);
           font-size: 13px;
         }
@@ -1445,8 +1445,8 @@ export default function Customers() {
         }
 
         .customer-action-button.is-success {
-          border-color: #CDE2CB;
-          background: #E8F2E7;
+          border-color: #DCEADC;
+          background: #E8F0E7;
           color: #23613B;
         }
 
@@ -1474,7 +1474,7 @@ export default function Customers() {
           justify-content: center;
           width: 34px;
           height: 34px;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           border-radius: 9px;
           background: #FFFFFF;
           color: var(--brand-primary);
@@ -1500,7 +1500,7 @@ export default function Customers() {
           width: 100%;
           min-height: 42px;
           padding: 9px 12px;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           border-radius: 9px;
           background: #FFFFFF;
           color: var(--brand-primary);
@@ -1533,7 +1533,7 @@ export default function Customers() {
           gap: 7px;
           min-height: 38px;
           padding: 0 14px;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           border-radius: 9px;
           background: #FFFFFF;
           color: var(--brand-primary);

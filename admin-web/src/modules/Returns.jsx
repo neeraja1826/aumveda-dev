@@ -638,7 +638,7 @@ export default function Returns() {
         />
       </div>
 
-      <div style={{ margin: 0, padding: '14px 18px', background: '#FAF9F4', border: '1px solid #E2ECE0', borderRadius: 12, color: '#5F6E64', fontSize: 12, lineHeight: 1.6 }}>
+      <div style={{ margin: 0, padding: '14px 18px', background: '#FAF9F4', border: '1px solid #E7EAE2', borderRadius: 12, color: '#5F6E64', fontSize: 12, lineHeight: 1.6 }}>
         <strong style={{ color: 'var(--brand-primary)' }}>Workflow Note:</strong> Marking a return as completed updates its workflow status; it does not by itself confirm that a refund payment was successfully processed.
       </div>
 

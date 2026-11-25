@@ -790,7 +790,7 @@ async function handleDeleteCategory(category) {
           width: 100%;
           padding: 10px 14px 10px 40px;
           border-radius: 12px;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           background: #FFFFFF;
           color: var(--brand-primary);
           font-size: 13px;
@@ -799,9 +799,9 @@ async function handleDeleteCategory(category) {
         }
 
         .category-search-wrap input:focus {
-          border-color: #276345;
+          border-color: #2E6950;
           outline: none;
-          box-shadow: 0 0 0 3px rgba(39, 99, 69, 0.12);
+          box-shadow: 0 0 0 3px rgba(46, 105, 80, 0.12);
         }
 
         .category-create-button {
@@ -840,9 +840,9 @@ async function handleDeleteCategory(category) {
           align-items: center;
           justify-content: space-between;
           padding: 11px 18px;
-          background: #E8F5E9;
+          background: #EDF6EB;
           border-bottom: 1px solid #C8E6C9;
-          color: #166534;
+          color: #28653F;
           font-size: 12.5px;
           font-weight: 600;
         }
@@ -851,7 +851,7 @@ async function handleDeleteCategory(category) {
           background: none;
           border: none;
           font-size: 18px;
-          color: #166534;
+          color: #28653F;
           cursor: pointer;
           line-height: 1;
         }
@@ -960,7 +960,7 @@ async function handleDeleteCategory(category) {
           height: 40px;
           border-radius: 10px;
           object-fit: cover;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           flex-shrink: 0;
           background: #F3F7F2;
         }
@@ -1028,7 +1028,7 @@ async function handleDeleteCategory(category) {
           text-align: center;
           margin: 0 auto;
           display: block;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           border-radius: 8px;
           background: #FFFFFF;
           color: var(--brand-primary);
@@ -1038,9 +1038,9 @@ async function handleDeleteCategory(category) {
         }
 
         .category-sort-input:focus {
-          border-color: #276345;
+          border-color: #2E6950;
           outline: none;
-          box-shadow: 0 0 0 2px rgba(39, 99, 69, 0.1);
+          box-shadow: 0 0 0 2px rgba(46, 105, 80, 0.1);
         }
 
         /* Single-layer Status Pill Select */
@@ -1066,10 +1066,10 @@ async function handleDeleteCategory(category) {
         }
 
         .categories-page .category-status-select.status-active {
-          background-color: #DCFCE7 !important;
-          color: #15803D !important;
-          border-color: #BBF7D0 !important;
-          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2315803D' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+          background-color: #EDF6EB !important;
+          color: #28653F !important;
+          border-color: #B7D9AD !important;
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2328653F' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
         }
 
         .categories-page .category-status-select.status-inactive {
@@ -1080,7 +1080,7 @@ async function handleDeleteCategory(category) {
         }
 
         .categories-page .category-status-select:focus {
-          box-shadow: 0 0 0 2.5px rgba(39, 99, 69, 0.15) !important;
+          box-shadow: 0 0 0 2.5px rgba(46, 105, 80, 0.15) !important;
         }
 
         /* Row actions */
@@ -1106,14 +1106,14 @@ async function handleDeleteCategory(category) {
         }
 
         .category-action-btn.edit-btn {
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           background: #FFFFFF;
           color: var(--brand-primary);
         }
 
         .category-action-btn.edit-btn:hover {
           background: #EAF4EA;
-          border-color: #276345;
+          border-color: #2E6950;
         }
 
         .category-action-btn.delete-btn {
@@ -1146,7 +1146,7 @@ async function handleDeleteCategory(category) {
           max-height: calc(100vh - 48px);
           overflow-y: auto;
           padding: 28px 32px;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 18px;
           background: #FFFFFF;
           box-shadow: 0 24px 70px rgba(18, 61, 43, 0.2);
@@ -1188,7 +1188,7 @@ async function handleDeleteCategory(category) {
         .category-modal-close {
           width: 34px;
           height: 34px;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           border-radius: 9px;
           background: var(--page-background);
           color: var(--brand-primary);
@@ -1201,7 +1201,7 @@ async function handleDeleteCategory(category) {
         }
 
         .category-modal-close:hover {
-          background: #E8F2E7;
+          background: #E8F0E7;
         }
 
         .category-form-grid {
@@ -1228,7 +1228,7 @@ async function handleDeleteCategory(category) {
           width: 100%;
           box-sizing: border-box;
           padding: 10px 13px;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           border-radius: 10px;
           background: #FFFFFF;
           color: var(--brand-primary);
@@ -1240,8 +1240,8 @@ async function handleDeleteCategory(category) {
         .category-form input:focus,
         .category-form select:focus,
         .category-form textarea:focus {
-          border-color: #276345;
-          box-shadow: 0 0 0 3px rgba(39, 99, 69, 0.12);
+          border-color: #2E6950;
+          box-shadow: 0 0 0 3px rgba(46, 105, 80, 0.12);
           outline: none;
         }
 
@@ -1250,7 +1250,7 @@ async function handleDeleteCategory(category) {
           height: 100px;
           object-fit: cover;
           border-radius: 10px;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           margin-top: 6px;
         }
 
@@ -1283,7 +1283,7 @@ async function handleDeleteCategory(category) {
 
         .category-form-actions .secondary-button {
           padding: 10px 18px;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           background: #FFFFFF;
           color: var(--brand-primary);
           border-radius: 10px;
@@ -1295,7 +1295,7 @@ async function handleDeleteCategory(category) {
 
         .category-form-actions .secondary-button:hover:not(:disabled) {
           background: var(--page-background);
-          border-color: #276345;
+          border-color: #2E6950;
         }
 
         @media (max-width: 640px) {

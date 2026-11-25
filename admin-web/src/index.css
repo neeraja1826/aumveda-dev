@@ -10,35 +10,35 @@
   -moz-osx-font-smoothing: grayscale;
 
   /* Primary Aumveda Ayurvedic Palette */
-  --brand-primary: #0c2c22;
-  --brand-deep: #14392d;
-  --page-background: #f4fae9;
-  --brand-secondary: #276345;
-  --brand-accent: #86CC62;
-  --brand-gold: #86CC62;
-  --brand-gold-hover: #70B84F;
-  --brand-gold-subtle: #EAF5E4;
+  --brand-primary: #173e32;
+  --brand-deep: #103126;
+  --page-background: #f7f8f4;
+  --brand-secondary: #2e6950;
+  --brand-accent: #83bba0;
+  --brand-gold: #b9934a;
+  --brand-gold-hover: #9c7a3d;
+  --brand-gold-subtle: #eadbb8;
 
   /* Herbal & Luxury Cream Tints */
-  --sage-gradient: linear-gradient(135deg, #F4F8F3 0%, #EBF4EB 50%, #E1EFE2 100%);
-  --sage-light: #E8F2E7;
+  --sage-gradient: linear-gradient(135deg, #f8faf7 0%, #edf4ed 50%, #e4ede3 100%);
+  --sage-light: #e8f0e7;
   --sage-subtle: var(--page-background);
-  --cream-warm: #F0F6EC;
-  --cream-light: #FAF9F4;
+  --cream-warm: #f7f8f4;
+  --cream-light: #fbfaf6;
   --white: #FFFFFF;
 
   /* Semantic Variables */
   --olive-dark: var(--brand-primary);
-  --olive: #276345;
+  --olive: #2e6950;
   --burgundy: #A3332A;
   --ivory: var(--page-background);
-  --sand: #E8F2E7;
-  --muted: #5F6E64;
-  --muted-light: #88988C;
-  --border: #E2ECE0;
-  --border-light: #EDF3EC;
-  --border-focus: #276345;
-  --border-hover: #BED8BD;
+  --sand: #E8F0E7;
+  --muted: #5f6e64;
+  --muted-light: #849188;
+  --border: #e7eae2;
+  --border-light: #edf0e9;
+  --border-focus: #2e6950;
+  --border-hover: #b2cdb2;
 
   /* Elevated Shadows */
   --shadow-xs: 0 1px 2px rgba(18, 61, 43, 0.04);
@@ -98,7 +98,7 @@ button:disabled {
   border-radius: 8px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #276345;
+  background: #2E6950;
 }
 
 /* App Shell */
@@ -120,7 +120,7 @@ button:disabled {
   height: 100vh;
   padding: 24px 16px 20px;
   color: #FFFFFF;
-  background: linear-gradient(180deg, var(--brand-primary) 0%, #163B29 45%, #0B2419 100%);
+  background: linear-gradient(180deg, var(--brand-primary) 0%, #173e32 45%, #103126 100%);
   border-right: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 4px 0 28px rgba(18, 61, 43, 0.12);
   overflow: hidden;
@@ -387,7 +387,7 @@ button:disabled {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  border: 1px solid #E2ECE0;
+  border: 1px solid #E7EAE2;
   background: #FFFFFF;
   color: var(--brand-primary);
   cursor: pointer;
@@ -395,7 +395,7 @@ button:disabled {
 }
 
 .topbar-bell-button:hover {
-  background: #F4F8F3;
+  background: #F8FAF7;
   border-color: #BED8BD;
 }
 
@@ -446,6 +446,26 @@ button:disabled {
   transform: translateY(0);
 }
 
+.token-button.topbar-logout-button {
+  color: #a33d35;
+  background: #fffafa;
+  border-color: #efcfcb;
+  box-shadow: 0 2px 7px rgba(124, 45, 38, 0.06);
+}
+
+.token-button.topbar-logout-button:hover {
+  color: #8d2f29;
+  background: #fff1ef;
+  border-color: #e4aaa4;
+  box-shadow: 0 5px 13px rgba(124, 45, 38, 0.12);
+  transform: translateY(-1px);
+}
+
+.token-button.topbar-logout-button:focus-visible {
+  outline: 2px solid #c6675e;
+  outline-offset: 2px;
+}
+
 .secondary-button {
   display: inline-flex;
   align-items: center;
@@ -455,7 +475,7 @@ button:disabled {
   padding: 0 16px;
   color: var(--brand-primary);
   background: #FFFFFF;
-  border: 1px solid #D5E4D2;
+  border: 1px solid #E5EBE4;
   border-radius: 11px;
   font-size: 12.5px;
   font-weight: 600;
@@ -465,7 +485,7 @@ button:disabled {
 
 .secondary-button:hover {
   background: var(--page-background);
-  border-color: #276345;
+  border-color: #2E6950;
   color: var(--brand-primary);
   transform: translateY(-1.5px);
   box-shadow: 0 3px 10px rgba(18, 61, 43, 0.05);
@@ -528,7 +548,7 @@ button:disabled {
 }
 
 .menu-button:hover {
-  background: #E8F2E7;
+  background: #E8F0E7;
 }
 
 /* Page Content Container */
@@ -571,7 +591,7 @@ button:disabled {
 .module-card {
   overflow: hidden;
   background: #FFFFFF;
-  border: 1px solid #E2ECE0;
+  border: 1px solid #E7EAE2;
   border-radius: 18px;
   box-shadow: 0 4px 20px -2px rgba(18, 61, 43, 0.04), 0 1px 3px rgba(18, 61, 43, 0.02);
 }
@@ -593,7 +613,7 @@ button:disabled {
   padding: 0 14px;
   color: var(--brand-primary);
   background: #FFFFFF;
-  border: 1px solid #D5E4D2;
+  border: 1px solid #E5EBE4;
   border-radius: 10px;
   font-size: 13px;
   transition: border-color 0.15s, box-shadow 0.15s;
@@ -602,8 +622,8 @@ button:disabled {
 .module-toolbar input:focus, 
 .module-toolbar select:focus, 
 .inline-form input:focus {
-  border-color: #276345;
-  box-shadow: 0 0 0 3px rgba(39, 99, 69, 0.12);
+  border-color: #2E6950;
+  box-shadow: 0 0 0 3px rgba(46, 105, 80, 0.12);
   outline: none;
 }
 
@@ -628,7 +648,7 @@ button:disabled {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
-  border-bottom: 1px solid #E2ECE0;
+  border-bottom: 1px solid #E7EAE2;
 }
 
 .data-table td {
@@ -672,8 +692,8 @@ button:disabled {
   background-size: 11px;
   padding: 6px 28px 6px 12px;
   border-radius: 20px;
-  border: 1px solid #CDE2CB;
-  background-color: #F4F8F3;
+  border: 1px solid #DCEADC;
+  background-color: #F8FAF7;
   color: var(--brand-primary);
   font-size: 12px;
   font-weight: 600;
@@ -683,13 +703,13 @@ button:disabled {
 }
 
 .data-table select:hover {
-  border-color: #276345;
-  background-color: #E8F2E7;
+  border-color: #2E6950;
+  background-color: #E8F0E7;
 }
 
 .data-table select:focus {
-  border-color: #276345;
-  box-shadow: 0 0 0 3px rgba(39, 99, 69, 0.14);
+  border-color: #2E6950;
+  box-shadow: 0 0 0 3px rgba(46, 105, 80, 0.14);
   outline: none;
 }
 
@@ -723,10 +743,10 @@ button:disabled {
 
 .data-table select.category-status-select.status-active,
 .data-table select.category-status-select.category-status-active {
-  background-color: #DCFCE7 !important;
-  color: #15803D !important;
-  border: 1px solid #BBF7D0 !important;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2315803D' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-color: #EDF6EB !important;
+  color: #28653F !important;
+  border: 1px solid #B7D9AD !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2328653F' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
   background-repeat: no-repeat !important;
   background-position: right 8px center !important;
   background-size: 10px !important;
@@ -764,10 +784,10 @@ button:disabled {
 .data-table select.order-status-select.order-status-paid,
 .data-table select.return-status-select.return-status-approved,
 .data-table select.return-status-select.return-status-completed {
-  background-color: #DCFCE7 !important;
-  color: #15803D !important;
-  border: 1px solid #BBF7D0 !important;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2315803D' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-color: #EDF6EB !important;
+  color: #28653F !important;
+  border: 1px solid #B7D9AD !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2328653F' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
   background-repeat: no-repeat !important;
   background-position: right 8px center !important;
   background-size: 10px !important;
@@ -829,8 +849,8 @@ input[type="checkbox"] {
 }
 
 input[type="checkbox"]:hover {
-  border-color: #276345;
-  background: #F4F8F3;
+  border-color: #2E6950;
+  background: #F8FAF7;
 }
 
 input[type="checkbox"]:checked {
@@ -849,7 +869,7 @@ input[type="checkbox"]:checked::before {
 
 input[type="checkbox"]:focus {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(39, 99, 69, 0.15);
+  box-shadow: 0 0 0 3px rgba(46, 105, 80, 0.15);
 }
 
 /* Universal Count Badge & Danger Button */
@@ -924,7 +944,7 @@ input[type="checkbox"]:focus {
   min-height: 114px;
   padding: 22px 24px;
   background: #FFFFFF;
-  border: 1px solid #E2ECE0;
+  border: 1px solid #E7EAE2;
   border-radius: 18px;
   box-shadow: 0 4px 16px -2px rgba(18, 61, 43, 0.04);
   transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.22s, border-color 0.22s;
@@ -1046,10 +1066,7 @@ input[type="checkbox"]:focus {
 .inventory-page h2,
 .customers-page h2,
 .vendors-page h2,
-.finance-page h2,
 .reviews-page h2,
-.reports-page h2,
-.settings-page h2,
 .coupons-heading h2,
 .support-header h1 {
   color: var(--brand-primary);
@@ -1059,25 +1076,21 @@ input[type="checkbox"]:focus {
   letter-spacing: -0.2px;
 }
 
-/* Metric & Stat Cards (Finance, Reviews, Reports, Orders, Inventory, Support, Coupons, Notifications) */
-.finance-page .finance-stat,
+/* Metric & Stat Cards (Reviews, Orders, Inventory, Support, Coupons, Notifications) */
 .reviews-page .review-stat,
-.reports-page .report-metric,
 .orders-page .order-summary-card,
 .inventory-stat,
 .coupon-stat-card,
 .support-card,
 .notifications-page .notification-stat {
   background: #FFFFFF !important;
-  border: 1px solid #E2ECE0 !important;
+  border: 1px solid #E7EAE2 !important;
   border-radius: 18px !important;
   box-shadow: 0 4px 16px -2px rgba(18, 61, 43, 0.04) !important;
   transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.22s, border-color 0.22s !important;
 }
 
-.finance-page .finance-stat:hover,
 .reviews-page .review-stat:hover,
-.reports-page .report-metric:hover,
 .orders-page .order-summary-card:hover,
 .inventory-stat:hover,
 .coupon-stat-card:hover,
@@ -1088,9 +1101,7 @@ input[type="checkbox"]:focus {
   border-color: #BED8BD !important;
 }
 
-.finance-page .finance-stat-value,
 .reviews-page .review-stat-value,
-.reports-page .report-metric-value,
 .orders-page .order-summary-card strong,
 .inventory-stat-value,
 .coupon-stat-card strong,
@@ -1101,9 +1112,7 @@ input[type="checkbox"]:focus {
   font-weight: 700 !important;
 }
 
-.finance-page .finance-stat-label,
 .reviews-page .review-stat-label,
-.reports-page .report-metric-label,
 .orders-page .order-summary-card span,
 .inventory-stat-label,
 .coupon-stat-card small,
@@ -1111,36 +1120,6 @@ input[type="checkbox"]:focus {
 .notifications-page .notification-stat span {
   color: #5F6E64 !important;
   font-weight: 500 !important;
-}
-
-/* Finance Tabs & Filter Tabs */
-.finance-page .finance-tabs button {
-  padding: 8px 18px !important;
-  color: #5F6E64 !important;
-  background: #FFFFFF !important;
-  border: 1px solid #D5E4D2 !important;
-  border-radius: 20px !important;
-  font-size: 12.5px !important;
-  font-weight: 500 !important;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
-}
-
-.finance-page .finance-tabs button:hover {
-  background: var(--page-background) !important;
-  color: var(--brand-primary) !important;
-  border-color: #276345 !important;
-}
-
-.finance-page .finance-tabs button.active,
-.finance-page .finance-tabs button.selected,
-.finance-page .finance-tabs button[aria-pressed="true"],
-.finance-page .finance-tabs button[aria-selected="true"],
-.finance-page .finance-tabs button.is-active {
-  background: linear-gradient(135deg, var(--brand-deep) 0%, var(--brand-primary) 100%) !important;
-  color: #FFFFFF !important;
-  border-color: var(--brand-primary) !important;
-  font-weight: 600 !important;
-  box-shadow: 0 3px 10px rgba(18, 61, 43, 0.22) !important;
 }
 
 /* Pill Badges Across All Modules - Luxury Single-Layer Capsule Tokens */
@@ -1172,6 +1151,13 @@ input[type="checkbox"]:focus {
   outline: none !important;
 }
 
+.orders-page .cod-payment-action {
+  display: block;
+  margin-top: 6px;
+  padding: 5px 8px;
+  font-size: 11px;
+}
+
 /* Success / Active / Approved / Delivered / Resolved / Paid statuses */
 .payment-status-paid,
 .category-status-active,
@@ -1188,9 +1174,9 @@ input[type="checkbox"]:focus {
 .return-type-return,
 .transaction-incoming,
 .reviews-page .review-badge[data-status="approved"] {
-  background: #DCFCE7 !important;
-  color: #15803D !important;
-  border: 1px solid #BBF7D0 !important;
+  background: #EDF6EB !important;
+  color: #28653F !important;
+  border: 1px solid #B7D9AD !important;
 }
 
 /* Warning / Pending / Under Review / Open / Placed statuses */
@@ -1291,7 +1277,7 @@ input[type="checkbox"]:focus {
 .support-modal,
 .transaction-modal {
   background: #FFFFFF !important;
-  border: 1px solid #E2ECE0 !important;
+  border: 1px solid #E7EAE2 !important;
   border-radius: 20px !important;
   box-shadow: 0 24px 70px rgba(18, 61, 43, 0.22) !important;
 }
@@ -1331,7 +1317,7 @@ input[type="checkbox"]:focus {
 .support-close {
   width: 36px !important;
   height: 36px !important;
-  border: 1px solid #D5E4D2 !important;
+  border: 1px solid #E5EBE4 !important;
   border-radius: 10px !important;
   background: var(--page-background) !important;
   color: var(--brand-primary) !important;
@@ -1348,8 +1334,8 @@ input[type="checkbox"]:focus {
 .coupon-close-btn:hover,
 .notification-modal-close:hover,
 .support-close:hover {
-  background: #E8F2E7 !important;
-  border-color: #276345 !important;
+  background: #E8F0E7 !important;
+  border-color: #2E6950 !important;
   transform: translateY(-1px);
 }
 
@@ -1366,15 +1352,13 @@ input[type="checkbox"]:focus {
 /* Secondary Action Buttons */
 .vendor-details-button,
 .vendor-account-toggle,
-.settings-refresh,
-.settings-retry,
 .coupon-actions button,
 .coupon-view-btn,
 .notification-view-button,
 .notification-modal-secondary,
 .support-view-btn {
   padding: 8px 14px !important;
-  border: 1px solid #D5E4D2 !important;
+  border: 1px solid #E5EBE4 !important;
   border-radius: 10px !important;
   background: #FFFFFF !important;
   color: var(--brand-primary) !important;
@@ -1385,15 +1369,13 @@ input[type="checkbox"]:focus {
 
 .vendor-details-button:hover,
 .vendor-account-toggle:hover:not(:disabled),
-.settings-refresh:hover,
-.settings-retry:hover,
 .coupon-actions button:hover,
 .coupon-view-btn:hover,
 .notification-view-button:hover,
 .notification-modal-secondary:hover,
 .support-view-btn:hover {
   background: var(--page-background) !important;
-  border-color: #276345 !important;
+  border-color: #2E6950 !important;
   color: var(--brand-primary) !important;
   transform: translateY(-1px);
 }
@@ -1433,8 +1415,8 @@ input[type="checkbox"]:focus {
   justify-content: space-between;
   padding: 16px 26px;
   border-radius: 16px;
-  background: linear-gradient(135deg, #F4F8F3 0%, #EBF4EB 50%, #E1EFE2 100%);
-  border: 1px solid rgba(39, 99, 69, 0.18);
+  background: linear-gradient(135deg, #F8FAF7 0%, #EBF4EB 50%, #E1EFE2 100%);
+  border: 1px solid rgba(46, 105, 80, 0.18);
   box-shadow: 0 4px 16px -2px rgba(18, 61, 43, 0.04);
   position: relative;
   overflow: hidden;
@@ -1449,7 +1431,7 @@ input[type="checkbox"]:focus {
 
 .aumveda-hero-eyebrow {
   display: inline-block;
-  color: #276345;
+  color: #2E6950;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 1.8px;
@@ -1484,7 +1466,7 @@ input[type="checkbox"]:focus {
   gap: 8px;
   padding: 7px 16px;
   background: #FFFFFF;
-  border: 1px solid #CDE2CB;
+  border: 1px solid #DCEADC;
   border-radius: 24px;
   color: var(--brand-primary);
   font-size: 12px;
@@ -1526,8 +1508,6 @@ input[type="checkbox"]:focus {
 .aumveda-empty-state,
 .orders-page .orders-empty-state,
 .reviews-page .review-empty,
-.finance-page .finance-empty,
-.settings-page .settings-empty,
 .notifications-page .notification-empty,
 .support-empty {
   display: flex !important;
@@ -1545,8 +1525,8 @@ input[type="checkbox"]:focus {
   width: 76px !important;
   height: 76px !important;
   border-radius: 50% !important;
-  background: linear-gradient(135deg, #F4F8F3 0%, #E8F2E7 100%) !important;
-  border: 1.5px solid #CDE2CB !important;
+  background: linear-gradient(135deg, #F8FAF7 0%, #E8F0E7 100%) !important;
+  border: 1.5px solid #DCEADC !important;
   box-shadow: 0 6px 18px rgba(18, 61, 43, 0.06) !important;
   margin: 0 auto 18px !important;
   color: var(--brand-primary) !important;
@@ -1555,8 +1535,6 @@ input[type="checkbox"]:focus {
 .aumveda-empty-state h3,
 .orders-page .orders-empty-state h3,
 .reviews-page .review-empty h3,
-.finance-page .finance-empty h3,
-.settings-page .settings-empty h3,
 .notifications-page .notification-empty strong {
   margin: 0 0 8px !important;
   color: var(--brand-primary) !important;
@@ -1568,8 +1546,6 @@ input[type="checkbox"]:focus {
 .aumveda-empty-state p,
 .orders-page .orders-empty-state p,
 .reviews-page .review-empty p,
-.finance-page .finance-empty p,
-.settings-page .settings-empty p,
 .notifications-page .notification-empty span {
   margin: 0 auto 18px !important;
   max-width: 440px !important;
@@ -1599,8 +1575,8 @@ input[type="checkbox"]:focus {
   align-items: center;
   padding: 26px 32px;
   border-radius: 20px;
-  background: linear-gradient(135deg, #F4F8F3 0%, #EBF4EB 50%, #E1EFE2 100%);
-  border: 1px solid rgba(39, 99, 69, 0.18);
+  background: linear-gradient(135deg, #F8FAF7 0%, #EBF4EB 50%, #E1EFE2 100%);
+  border: 1px solid rgba(46, 105, 80, 0.18);
   box-shadow: 0 6px 24px -4px rgba(18, 61, 43, 0.05);
 }
 
@@ -1633,7 +1609,7 @@ input[type="checkbox"]:focus {
 .support-filters input,
 .support-filters select {
   min-height: 42px;
-  border: 1px solid #D5E4D2;
+  border: 1px solid #E5EBE4;
   border-radius: 10px;
   padding: 0 14px;
   background: #FFFFFF;
@@ -1644,15 +1620,15 @@ input[type="checkbox"]:focus {
 
 .support-filters input:focus,
 .support-filters select:focus {
-  border-color: #276345;
-  box-shadow: 0 0 0 3px rgba(39, 99, 69, 0.12);
+  border-color: #2E6950;
+  box-shadow: 0 0 0 3px rgba(46, 105, 80, 0.12);
   outline: none;
 }
 
 .support-table-wrapper {
   overflow-x: auto;
   background: #FFFFFF;
-  border: 1px solid #E2ECE0;
+  border: 1px solid #E7EAE2;
   border-radius: 18px;
   box-shadow: 0 4px 20px -2px rgba(18, 61, 43, 0.04);
 }
@@ -1671,7 +1647,7 @@ input[type="checkbox"]:focus {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  border-bottom: 1px solid #E2ECE0;
+  border-bottom: 1px solid #E7EAE2;
 }
 
 .support-table td {
@@ -1693,7 +1669,7 @@ input[type="checkbox"]:focus {
 
 .support-message-admin {
   background: #EBF4EA !important;
-  border: 1px solid #CDE2CB !important;
+  border: 1px solid #DCEADC !important;
   border-radius: 14px !important;
 }
 
@@ -1720,9 +1696,9 @@ input[type="checkbox"]:focus {
   width: 46px;
   height: 46px;
   border-radius: 14px;
-  background: #E8F2E7;
+  background: #E8F0E7;
   color: var(--brand-primary);
-  border: 1px solid #CDE2CB;
+  border: 1px solid #DCEADC;
   flex-shrink: 0;
 }
 
@@ -1731,7 +1707,7 @@ input[type="checkbox"]:focus {
   font-size: 13px;
   font-weight: 700;
   color: var(--brand-primary);
-  background: #F4F8F3;
+  background: #F8FAF7;
   padding: 3px 8px;
   border-radius: 6px;
   border: 1px solid #DCE9DA;
@@ -1743,7 +1719,7 @@ input[type="checkbox"]:focus {
   gap: 9px;
   min-height: 42px;
   padding: 0 14px;
-  border: 1px solid #D5E4D2;
+  border: 1px solid #E5EBE4;
   border-radius: 10px;
   background: #FFFFFF;
 }
@@ -1803,7 +1779,7 @@ input[type="checkbox"]:focus {
   gap: 8px;
   min-height: 38px;
   padding: 8px 14px;
-  border: 1px solid #D5E4D2;
+  border: 1px solid #E5EBE4;
   border-radius: 10px;
   background: #FFFFFF;
   color: var(--brand-primary);
@@ -1865,9 +1841,9 @@ input[type="checkbox"]:focus {
   align-items: center !important;
   padding: 3px 10px !important;
   border-radius: 9999px !important;
-  background: #E8F2E7 !important;
+  background: #E8F0E7 !important;
   color: var(--brand-primary) !important;
-  border: 1px solid #CDE2CB !important;
+  border: 1px solid #DCEADC !important;
   font-size: 11px !important;
   font-weight: 600 !important;
   line-height: 1.4 !important;
@@ -1904,7 +1880,7 @@ input[type="checkbox"]:focus {
 
 .notifications-page .notification-item.unread {
   background: #F4F9F2;
-  border-left: 3.5px solid #86CC62;
+  border-left: 3.5px solid #83BBA0;
 }
 
 .notifications-page .notification-icon {
@@ -1913,9 +1889,9 @@ input[type="checkbox"]:focus {
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: #E8F2E7;
+  background: #E8F0E7;
   color: var(--brand-primary);
-  border: 1px solid #CDE2CB;
+  border: 1px solid #DCEADC;
   flex-shrink: 0;
 }
 
@@ -1932,20 +1908,20 @@ input[type="checkbox"]:focus {
 /* Shared glossy Aumveda finish across the admin workspace */
 :root {
   --surface-glass: rgba(255, 255, 255, 0.88);
-  --surface-sage: #F7FAF6;
+  --surface-sage: #F8FAF7;
   --gloss-shadow: 0 14px 34px -16px rgba(18, 61, 43, 0.22);
 }
 
 .admin-shell {
   background:
     radial-gradient(ellipse at 82% 5%, rgba(216, 235, 206, 0.34), transparent 34%),
-    #F7FAF6;
+    #F8FAF7;
 }
 
 .admin-main {
   background:
     radial-gradient(ellipse at 92% 0%, rgba(222, 239, 215, 0.32), transparent 32%),
-    #F7FAF6;
+    #F8FAF7;
 }
 
 .page-content {
@@ -2016,8 +1992,6 @@ input[type="checkbox"]:focus {
 .coupon-table-card,
 .customer-summary-card,
 .dashboard-metric,
-.report-metric,
-.finance-stat,
 .review-stat,
 .order-summary-card,
 .inventory-stat,
@@ -2048,8 +2022,6 @@ input[type="checkbox"]:focus {
 }
 
 .dashboard-metric,
-.report-metric,
-.finance-stat,
 .review-stat,
 .order-summary-card,
 .inventory-stat,
@@ -2063,8 +2035,6 @@ input[type="checkbox"]:focus {
 }
 
 .dashboard-metric::before,
-.report-metric::before,
-.finance-stat::before,
 .review-stat::before,
 .order-summary-card::before,
 .inventory-stat::before,
@@ -2083,8 +2053,6 @@ input[type="checkbox"]:focus {
 }
 
 .dashboard-metric:hover,
-.report-metric:hover,
-.finance-stat:hover,
 .review-stat:hover,
 .order-summary-card:hover,
 .inventory-stat:hover,
@@ -2210,9 +2178,6 @@ input[type="checkbox"]:focus {
   .coupon-primary-btn,
   .customer-save-button,
   .dashboard-refresh-button,
-  .report-refresh,
-  .finance-refresh,
-  .settings-refresh,
   .support-refresh
 ),
 .support-page .support-reply button {
@@ -2233,9 +2198,6 @@ input[type="checkbox"]:focus {
   .coupon-primary-btn,
   .customer-save-button,
   .dashboard-refresh-button,
-  .report-refresh,
-  .finance-refresh,
-  .settings-refresh,
   .support-refresh
 ):not(:disabled)::after,
 .support-page .support-reply button:not(:disabled)::after {
@@ -2257,9 +2219,6 @@ input[type="checkbox"]:focus {
   .coupon-primary-btn,
   .customer-save-button,
   .dashboard-refresh-button,
-  .report-refresh,
-  .finance-refresh,
-  .settings-refresh,
   .support-refresh
 ):not(:disabled):hover,
 .support-page .support-reply button:not(:disabled):hover {
@@ -2279,9 +2238,6 @@ input[type="checkbox"]:focus {
   .coupon-primary-btn,
   .customer-save-button,
   .dashboard-refresh-button,
-  .report-refresh,
-  .finance-refresh,
-  .settings-refresh,
   .support-refresh
 ):not(:disabled):hover::after,
 .support-page .support-reply button:not(:disabled):hover::after {
@@ -2315,7 +2271,7 @@ input[type="checkbox"]:focus {
 .content-management-eyebrow {
   background: linear-gradient(135deg, #FFFFFF, #EDF6E9) !important;
   border-color: #CFE2C9 !important;
-  color: #276345 !important;
+  color: #2E6950 !important;
   box-shadow: inset 0 1px 0 #FFFFFF, 0 3px 10px rgba(18, 61, 43, 0.06);
 }
 
@@ -2467,7 +2423,7 @@ input[type="checkbox"]:focus {
   border-radius: 12px !important;
   background: linear-gradient(145deg, #F5FAF3, #E8F2E5) !important;
   box-shadow: inset 0 1px 0 #FFFFFF;
-  color: #276345 !important;
+  color: #2E6950 !important;
 }
 
 .app-home-section-title,
@@ -2489,7 +2445,7 @@ input[type="checkbox"]:focus {
   padding: 3px 7px;
   border: 1px solid #E8EFE5;
   border-radius: 6px;
-  background: #F7FAF6;
+  background: #F8FAF7;
 }
 
 .app-home-section-row > .secondary-button {
@@ -2742,7 +2698,7 @@ input[type="checkbox"]:focus {
   flex: 0 0 36px;
   border: 1px solid #DCE8D8;
   border-radius: 10px;
-  background: #F7FAF6;
+  background: #F8FAF7;
   color: #345640;
   cursor: pointer;
   transition: background 160ms ease, transform 160ms ease;

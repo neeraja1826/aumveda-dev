@@ -419,7 +419,7 @@ export default function Reviews() {
           max-height: 90vh;
           overflow: auto;
           padding: 28px;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 20px;
           background: #FFFFFF;
           box-shadow: 0 24px 70px rgba(18, 61, 43, 0.22);
@@ -437,7 +437,7 @@ export default function Reviews() {
         .review-detail-eyebrow {
           display: block;
           margin-bottom: 5px;
-          color: #276345;
+          color: #2E6950;
           font-size: 10px;
           font-weight: 700;
           letter-spacing: .08em;
@@ -455,7 +455,7 @@ export default function Reviews() {
         .review-detail-close {
           width: 36px;
           height: 36px;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           border-radius: 10px;
           background: var(--page-background);
           color: var(--brand-primary);
@@ -467,8 +467,8 @@ export default function Reviews() {
         }
 
         .review-detail-close:hover {
-          background: #E8F2E7;
-          border-color: #276345;
+          background: #E8F0E7;
+          border-color: #2E6950;
         }
 
         .review-detail-grid {
@@ -481,7 +481,7 @@ export default function Reviews() {
         .review-detail-grid > div,
         .review-detail-comment {
           padding: 14px 16px;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 12px;
           background: var(--page-background);
         }

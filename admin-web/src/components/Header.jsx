@@ -19,8 +19,6 @@ const PAGE_TITLES = {
   '/admin/inventory': 'Inventory',
   '/admin/reviews': 'Reviews',
   '/admin/finance': 'Finance',
-  '/admin/reports': 'Reports',
-  '/admin/settings': 'Settings',
   '/admin/notifications': 'Notifications',
   '/admin/support': 'Support',
   '/admin/content-management': 'Content Management',
@@ -221,6 +219,10 @@ export default function Header({ onMenuClick, onLogout }) {
       return 'Order Details';
     }
 
+    if (pathname.startsWith('/admin/finance/payouts/')) {
+      return 'Vendor Payout Details';
+    }
+
     return PAGE_TITLES[pathname] || 'Dashboard';
   };
 
@@ -299,13 +301,14 @@ export default function Header({ onMenuClick, onLogout }) {
         </button>
 
         <button
-          className="token-button"
+          className="token-button topbar-logout-button"
           type="button"
           onClick={onLogout}
+          aria-label="Log out"
           title="Sign out of the admin dashboard"
         >
           <LogOut size={16} />
-          <span>Logout</span>
+          <span>Log out</span>
         </button>
       </div>
     </header>

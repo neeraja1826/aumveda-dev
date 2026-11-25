@@ -4,6 +4,7 @@ import {
   getResource,
   updateResourceStatus,
   getOrderDetails,
+  markCodPaymentSuccessful,
   downloadOrderInvoice,
 } from '../services/adminService.js';
 import { AyurvedicHeroBanner } from '../components/AyurvedicDoodles.jsx';
@@ -16,6 +17,18 @@ const statuses = [
   'cancelled',
   'returned',
 ];
+
+function getOrderVendorNames(orderItems) {
+  if (!Array.isArray(orderItems)) return [];
+
+  return [
+    ...new Set(
+      orderItems
+        .map((item) => String(item.vendor_name || '').trim())
+        .filter(Boolean)
+    ),
+  ];
+}
 
 export default function Orders() {
   const [items, setItems] = useState([]);
@@ -143,6 +156,58 @@ export default function Orders() {
     } catch (requestError) {
       setError(
         requestError.message || 'Unable to update order status.'
+      );
+    } finally {
+      setUpdatingId('');
+    }
+  }
+
+  async function confirmCodPayment(order) {
+    if (updatingId || order.status !== 'delivered') return;
+
+    const orderLabel = order.order_number || order.id;
+    if (
+      !window.confirm(
+        `Confirm cash was collected for delivered COD order ${orderLabel}?`
+      )
+    ) {
+      return;
+    }
+
+    setUpdatingId(order.id);
+    setError('');
+
+    try {
+      const result = await markCodPaymentSuccessful(order.id);
+      const updatedOrder = result?.order;
+      const paymentRecord = result?.payment;
+
+      if (
+        updatedOrder?.payment_status !== 'paid' ||
+        paymentRecord?.status !== 'paid' ||
+        String(paymentRecord?.order_id) !== String(order.id)
+      ) {
+        throw new Error(
+          'The order and payment record could not both be confirmed. Refresh before retrying.'
+        );
+      }
+
+      setItems((current) =>
+        current.map((item) =>
+          item.id === order.id
+            ? { ...item, ...updatedOrder }
+            : item
+        )
+      );
+      setOrderDetails((current) =>
+        current?.id === order.id
+          ? { ...current, ...updatedOrder }
+          : current
+      );
+    } catch (requestError) {
+      setError(
+        requestError.message ||
+          'Unable to confirm COD payment.'
       );
     } finally {
       setUpdatingId('');
@@ -312,6 +377,7 @@ export default function Orders() {
                 <tr>
                   <th>Products</th>
                   <th>Order</th>
+                  <th>Vendor</th>
                   <th>Customer</th>
                   <th>Total</th>
                   <th>Payment Status</th>
@@ -321,7 +387,10 @@ export default function Orders() {
               </thead>
 
               <tbody>
-                {items.map((item) => (
+                {items.map((item) => {
+                  const vendorNames = getOrderVendorNames(item.order_items);
+
+                  return (
                   <tr key={item.id}>
                     <td>
                       <div className="order-products-cell">
@@ -370,6 +439,7 @@ export default function Orders() {
                         type="button"
                         className="order-number-button"
                         onClick={() => openOrderDetails(item)}
+                        title={item.order_number || item.id}
                         aria-label={`View details for order ${
                           item.order_number || item.id
                         }`}
@@ -379,12 +449,43 @@ export default function Orders() {
                     </td>
 
                     <td>
-                      {item.recipient_name ||
-                        item.customer_name ||
-                        '—'}
+                      <div
+                        className="order-vendors-cell"
+                        title={vendorNames.join(', ')}
+                      >
+                        {vendorNames.length > 0 ? (
+                          <>
+                            <span className="order-vendor-name">
+                              {vendorNames[0]}
+                            </span>
+                            {vendorNames.length > 1 && (
+                              <span className="order-vendors-more">
+                                +{vendorNames.length - 1} more
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <span className="order-vendor-empty">—</span>
+                        )}
+                      </div>
                     </td>
 
                     <td>
+                      <span
+                        className="order-customer-name"
+                        title={
+                          item.recipient_name ||
+                          item.customer_name ||
+                          ''
+                        }
+                      >
+                        {item.recipient_name ||
+                        item.customer_name ||
+                        '—'}
+                      </span>
+                    </td>
+
+                    <td className="order-total-cell">
                       {item.total_amount == null
                         ? '—'
                         : `₹${Number(
@@ -400,8 +501,37 @@ export default function Orders() {
                             : 'payment-status-pending'
                         }`}
                       >
-                        {item.payment_status || 'Unknown'}
+                        {item.payment_status === 'paid'
+                          ? 'Successful'
+                          : item.payment_status || 'Unknown'}
                       </span>
+                      {item.payment_method?.toLowerCase() ===
+                        'cod' &&
+                        item.payment_status?.toLowerCase() ===
+                          'pending' && (
+                          <button
+                            type="button"
+                            className="secondary-button cod-payment-action"
+                            onClick={() =>
+                              confirmCodPayment(item)
+                            }
+                            disabled={
+                              Boolean(updatingId) ||
+                              item.status !== 'delivered'
+                            }
+                            title={
+                              item.status === 'delivered'
+                                ? 'Confirm only after cash is collected.'
+                                : 'Available after the order is delivered.'
+                            }
+                          >
+                            {updatingId === item.id
+                              ? 'Saving…'
+                              : item.status === 'delivered'
+                                ? 'Mark successful'
+                                : 'After delivery'}
+                          </button>
+                        )}
                     </td>
 
                     <td>
@@ -440,7 +570,8 @@ export default function Orders() {
                     </td>
 
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -581,8 +712,9 @@ export default function Orders() {
                           : 'payment-status-pending'
                       }`}
                     >
-                      {orderDetails.payment_status ||
-                        'Unknown'}
+                      {orderDetails.payment_status === 'paid'
+                        ? 'Successful'
+                        : orderDetails.payment_status || 'Unknown'}
                     </span>
                   </p>
 
@@ -702,6 +834,10 @@ export default function Orders() {
                                 {item.variant_name
                                   ? ` · ${item.variant_name}`
                                   : ''}
+                              </p>
+
+                              <p>
+                                Vendor: {item.vendor_name || '—'}
                               </p>
 
                               <p>
@@ -865,7 +1001,7 @@ export default function Orders() {
           padding: 18px;
           overflow: hidden;
           background: linear-gradient(145deg, #fff 0%, #f8fbf7 100%);
-          border: 1px solid #e2ece0;
+          border: 1px solid #E7EAE2;
           border-radius: 16px;
           box-shadow: 0 5px 16px -10px rgba(18, 61, 43, 0.3);
         }
@@ -938,7 +1074,7 @@ export default function Orders() {
           min-width: 0;
           min-height: 42px;
           background-color: #fff;
-          border-color: #d5e4d2;
+          border-color: #E5EBE4;
           border-radius: 11px;
           box-shadow: 0 2px 6px rgba(18, 61, 43, 0.03);
         }
@@ -950,10 +1086,12 @@ export default function Orders() {
 
         .orders-page .table-scroll {
           border-top: 1px solid #edf3ec;
+          overflow-x: auto;
         }
 
         .orders-page .data-table {
           width: 100%;
+          min-width: 1280px;
           table-layout: fixed;
           border-collapse: separate;
           border-spacing: 0;
@@ -961,44 +1099,70 @@ export default function Orders() {
 
         .orders-page .data-table th,
         .orders-page .data-table td {
-          padding: 12px 14px;
+          padding: 12px;
           vertical-align: middle;
+          overflow-wrap: normal;
         }
 
         .orders-page .data-table th:nth-child(1),
         .orders-page .data-table td:nth-child(1) {
-          width: 28%;
+          width: 20%;
         }
 
         .orders-page .data-table th:nth-child(2),
         .orders-page .data-table td:nth-child(2) {
-          width: 15%;
+          width: 12%;
         }
 
         .orders-page .data-table th:nth-child(3),
         .orders-page .data-table td:nth-child(3) {
-          width: 16%;
+          width: 13%;
         }
 
         .orders-page .data-table th:nth-child(4),
         .orders-page .data-table td:nth-child(4) {
-          width: 11%;
+          width: 9%;
         }
 
         .orders-page .data-table th:nth-child(5),
         .orders-page .data-table td:nth-child(5) {
-          width: 12%;
+          width: 9%;
         }
 
         .orders-page .data-table th:nth-child(6),
         .orders-page .data-table td:nth-child(6) {
-          width: 10%;
+          width: 15%;
         }
 
         .orders-page .data-table th:nth-child(7),
         .orders-page .data-table td:nth-child(7) {
-          width: 115px;
+          width: 10%;
+        }
+
+        .orders-page .data-table th:nth-child(8),
+        .orders-page .data-table td:nth-child(8) {
+          width: 12%;
+        }
+
+        .orders-page .data-table td:nth-child(5),
+        .orders-page .data-table td:nth-child(7) {
+          white-space: nowrap;
+        }
+
+        .orders-page .data-table td:nth-child(5) {
+          text-align: left;
+          padding-left: 18px;
+        }
+
+        .orders-page .data-table th:nth-child(5) {
+          text-align: left;
+          padding-left: 18px;
+        }
+
+        .orders-page .data-table th:nth-child(4),
+        .orders-page .data-table td:nth-child(4) {
           text-align: right;
+          padding-right: 18px;
         }
 
         .orders-page .order-status-select {
@@ -1020,8 +1184,48 @@ export default function Orders() {
         }
 
         .orders-page .order-number-button {
+          display: block;
+          max-width: 100%;
+          overflow: hidden;
+          text-overflow: ellipsis;
           white-space: nowrap;
           font-weight: 600;
+        }
+
+        .orders-page .order-vendors-cell {
+          display: grid;
+          gap: 5px;
+          min-width: 0;
+        }
+
+        .orders-page .order-vendor-name,
+        .orders-page .order-customer-name {
+          display: block;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .orders-page .order-vendor-name {
+          color: #284f3b;
+          font-size: 12px;
+          font-weight: 650;
+        }
+
+        .orders-page .order-vendors-more,
+        .orders-page .order-vendor-empty {
+          color: #718076;
+          font-size: 11px;
+        }
+
+        .orders-page .order-total-cell {
+          font-weight: 650;
+          color: var(--brand-primary);
+        }
+
+        .orders-page .order-status-select {
+          width: 100%;
+          max-width: 130px;
         }
 
         .orders-page .data-table tbody tr:hover {
@@ -1050,10 +1254,10 @@ export default function Orders() {
           width: 34px;
           height: 34px;
           flex: 0 0 34px;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 7px;
           object-fit: cover;
-          background: #F7FAF6;
+          background: #F8FAF7;
         }
 
         .orders-page .order-product-placeholder {
@@ -1209,7 +1413,7 @@ export default function Orders() {
           gap: 16px;
           padding: 16px 18px;
           background: #FAF9F4;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 12px;
           transition: border-color 0.15s ease;
         }
@@ -1232,7 +1436,7 @@ export default function Orders() {
           width: 52px;
           height: 52px;
           flex: 0 0 52px;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 9px;
           object-fit: cover;
           background: #FFFFFF;

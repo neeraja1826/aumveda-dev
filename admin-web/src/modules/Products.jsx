@@ -2808,7 +2808,7 @@ async function saveProduct(event) {
 .product-hero-tag {
   display: block;
   margin-bottom: 7px;
-  color: #276345;
+  color: #2E6950;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -2859,7 +2859,7 @@ async function saveProduct(event) {
   width: 100%;
   height: 42px;
   padding: 0 14px 0 40px;
-  border: 1px solid #d5e4d2;
+  border: 1px solid #E5EBE4;
   border-radius: 11px;
   background: #fbfdfb;
   color: #173f2d;
@@ -2877,7 +2877,7 @@ async function saveProduct(event) {
 .products-select-control {
   height: 42px;
   padding: 0 13px;
-  border: 1px solid #d5e4d2;
+  border: 1px solid #E5EBE4;
   border-radius: 11px;
   background: #ffffff;
   color: #22422e;
@@ -2909,7 +2909,7 @@ async function saveProduct(event) {
           width: 100%;
           padding: 10px 14px 10px 40px;
           border-radius: 12px;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           background: #FFFFFF;
           color: var(--brand-primary);
           font-size: 13px;
@@ -2918,9 +2918,9 @@ async function saveProduct(event) {
         }
 
         .products-search-wrap input:focus {
-          border-color: #276345;
+          border-color: #2E6950;
           outline: none;
-          box-shadow: 0 0 0 3px rgba(39, 99, 69, 0.12);
+          box-shadow: 0 0 0 3px rgba(46, 105, 80, 0.12);
         }
 
         .products-actions-group {
@@ -2933,7 +2933,7 @@ async function saveProduct(event) {
         .products-select-control {
           padding: 9px 14px;
           border-radius: 11px;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           background: #FFFFFF;
           color: #22422E;
           font-size: 13px;
@@ -2944,8 +2944,8 @@ async function saveProduct(event) {
         }
 
         .products-select-control:focus {
-          border-color: #276345;
-          box-shadow: 0 0 0 2px rgba(39, 99, 69, 0.1);
+          border-color: #2E6950;
+          box-shadow: 0 0 0 2px rgba(46, 105, 80, 0.1);
         }
 
         .products-bulk-select {
@@ -2959,7 +2959,7 @@ async function saveProduct(event) {
           width: 38px;
           height: 38px;
           border-radius: 11px;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           background: #FFFFFF;
           color: #22422E;
           cursor: pointer;
@@ -2968,9 +2968,9 @@ async function saveProduct(event) {
 
         .products-funnel-btn:hover,
         .products-funnel-btn.is-active {
-          border-color: #276345;
-          background: #E8F5E9;
-          color: #15803D;
+          border-color: #2E6950;
+          background: #EDF6EB;
+          color: #28653F;
         }
 
         .products-create-button {
@@ -3009,9 +3009,9 @@ async function saveProduct(event) {
           align-items: center;
           justify-content: space-between;
           padding: 10px 18px;
-          background: #E8F5E9;
+          background: #EDF6EB;
           border-bottom: 1px solid #C8E6C9;
-          color: #166534;
+          color: #28653F;
           font-size: 12.5px;
           font-weight: 600;
         }
@@ -3019,7 +3019,7 @@ async function saveProduct(event) {
         .products-bulk-clear-btn {
           background: none;
           border: none;
-          color: #15803D;
+          color: #28653F;
           text-decoration: underline;
           cursor: pointer;
           font-size: 12px;
@@ -3070,7 +3070,7 @@ async function saveProduct(event) {
         }
 
         .products-data-table tr.product-row-clickable:focus-visible {
-          outline: 2px solid #276345;
+          outline: 2px solid #2E6950;
           outline-offset: -2px;
         }
 
@@ -3132,7 +3132,7 @@ async function saveProduct(event) {
           border-radius: 10px;
           object-fit: cover;
           background: #F3F7F2;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           flex-shrink: 0;
         }
 
@@ -3194,8 +3194,8 @@ async function saveProduct(event) {
         }
 
         .cat-badge-green {
-          background: #DCFCE7;
-          color: #15803D;
+          background: #EDF6EB;
+          color: #28653F;
         }
 
         .cat-badge-amber {
@@ -3220,7 +3220,7 @@ async function saveProduct(event) {
         }
 
         .stock-in {
-          color: #15803D;
+          color: #28653F;
         }
 
         .stock-out {
@@ -3269,9 +3269,9 @@ async function saveProduct(event) {
           gap: 6px;
           padding: 4px 10px;
           border-radius: 9999px;
-          background: #DCFCE7;
-          border: 1px solid #BBF7D0;
-          color: #15803D;
+          background: #EDF6EB;
+          border: 1px solid #B7D9AD;
+          color: #28653F;
           font-size: 12px;
           font-weight: 600;
         }
@@ -3317,7 +3317,7 @@ async function saveProduct(event) {
           margin: 0 !important;
           height: auto !important;
           line-height: inherit !important;
-          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2315803D' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2328653F' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
           background-repeat: no-repeat !important;
           background-position: right 0 center !important;
           background-size: 10px !important;
@@ -3358,7 +3358,7 @@ async function saveProduct(event) {
 
         .action-icon-btn:hover {
           background: #EAF4EA;
-          border-color: #276345;
+          border-color: #2E6950;
           color: var(--brand-primary);
         }
 
@@ -3419,7 +3419,7 @@ async function saveProduct(event) {
           overflow: hidden;
           border-radius: 20px;
           background: #FFFFFF;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           box-shadow: 0 24px 70px rgba(18, 61, 43, 0.2);
         }
 
@@ -3453,7 +3453,7 @@ async function saveProduct(event) {
         .modal-close-button {
           width: 36px;
           height: 36px;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           border-radius: 10px;
           background: var(--page-background);
           color: var(--brand-primary);
@@ -3466,7 +3466,7 @@ async function saveProduct(event) {
         }
 
         .modal-close-button:hover {
-          background: #E8F2E7;
+          background: #E8F0E7;
         }
 
         .product-form {
@@ -3500,9 +3500,9 @@ async function saveProduct(event) {
           width: 100%;
           aspect-ratio: 1 / 1;
           max-height: 420px;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 16px;
-          background: #F7FAF6;
+          background: #F8FAF7;
           object-fit: contain;
           color: #7A8F7C;
         }
@@ -3542,7 +3542,7 @@ async function saveProduct(event) {
           padding: 4px 10px;
           border: 1px solid #DCE9D9;
           border-radius: 999px;
-          background: #F7FAF6;
+          background: #F8FAF7;
           color: #345640;
           font-size: 11px;
           font-weight: 650;
@@ -3550,9 +3550,9 @@ async function saveProduct(event) {
         }
 
         .product-details-badges .product-detail-status.status-active {
-          border-color: #BBF7D0;
-          background: #DCFCE7;
-          color: #15803D;
+          border-color: #B7D9AD;
+          background: #EDF6EB;
+          color: #28653F;
         }
 
         .product-details-badges .product-detail-status.status-pending {
@@ -3674,7 +3674,7 @@ async function saveProduct(event) {
         .product-details-variant {
           min-width: 0;
           padding: 14px;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 12px;
           background: #FBFCFA;
         }
@@ -3698,7 +3698,7 @@ async function saveProduct(event) {
         }
 
         .product-details-variant-heading .is-active {
-          color: #15803D;
+          color: #28653F;
         }
 
         .product-details-variant-heading .is-inactive {
@@ -3739,9 +3739,9 @@ async function saveProduct(event) {
 
         .product-details-attribute-list > span {
           padding: 6px 9px;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 7px;
-          background: #F7FAF6;
+          background: #F8FAF7;
           color: #617267;
           font-size: 11px;
           line-height: 1.4;
@@ -3822,7 +3822,7 @@ async function saveProduct(event) {
         .product-form textarea {
           width: 100%;
           box-sizing: border-box;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           border-radius: 10px;
           padding: 11px 13px;
           background: #FFFFFF;
@@ -3836,8 +3836,8 @@ async function saveProduct(event) {
         .product-form input:not([type="checkbox"]):focus,
         .product-form select:focus,
         .product-form textarea:focus {
-          border-color: #276345;
-          box-shadow: 0 0 0 3px rgba(39, 99, 69, 0.14);
+          border-color: #2E6950;
+          box-shadow: 0 0 0 3px rgba(46, 105, 80, 0.14);
           outline: none;
         }
 
@@ -3890,7 +3890,7 @@ async function saveProduct(event) {
         .product-editor-card {
           margin-bottom: 16px;
           padding: 20px 22px;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 16px;
           background: #FFFFFF;
           box-shadow: 0 2px 10px rgba(18, 61, 43, 0.03);
@@ -3923,7 +3923,7 @@ async function saveProduct(event) {
           padding: 16px;
           border: 1px solid #DCE9D9;
           border-radius: 12px;
-          background: #F7FAF6;
+          background: #F8FAF7;
         }
 
         .product-stock-adjustment > strong {
@@ -3959,7 +3959,7 @@ async function saveProduct(event) {
         .product-image-upload-label input[type="file"] {
           width: 100%;
           padding: 12px;
-          border: 1.5px dashed #CDE2CB;
+          border: 1.5px dashed #DCEADC;
           border-radius: 10px;
           background: var(--page-background);
           cursor: pointer;
@@ -3969,7 +3969,7 @@ async function saveProduct(event) {
         }
 
         .product-image-upload-label input[type="file"]:hover {
-          border-color: #276345;
+          border-color: #2E6950;
           background: #F0F6EF;
         }
 
@@ -3978,7 +3978,7 @@ async function saveProduct(event) {
           height: 120px;
           object-fit: contain;
           padding: 6px;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 10px;
           background: #FFFFFF;
           box-shadow: 0 2px 8px rgba(18, 61, 43, 0.04);
@@ -4116,8 +4116,8 @@ async function saveProduct(event) {
 }
 
 .product-approval-tab.active {
-  border-color: #276345;
-  box-shadow: 0 8px 22px rgba(39, 99, 69, 0.12);
+  border-color: #2E6950;
+  box-shadow: 0 8px 22px rgba(46, 105, 80, 0.12);
 }
 
 /* Icon */
@@ -4163,7 +4163,7 @@ async function saveProduct(event) {
 
 .product-approval-tab.all .approval-tab-icon {
   background: #e1f3e5;
-  color: #276345;
+  color: #2E6950;
 }
 
 .product-approval-tab.all.active {
@@ -4182,7 +4182,7 @@ async function saveProduct(event) {
 
 .product-approval-tab.approved .approval-tab-icon {
   background: #d9f3df;
-  color: #15803d;
+  color: #28653F;
 }
 
 .product-approval-tab.approved.active {

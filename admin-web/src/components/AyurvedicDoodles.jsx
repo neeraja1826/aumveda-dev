@@ -162,11 +162,11 @@ export function AyurvedicEmptyState({
   children,
 }) {
   const doodleIcons = {
-    leaf: <AyurvedicLeafDoodle size={52} color="#276345" opacity={0.65} />,
-    mortar: <MortarPestleDoodle size={52} color="#276345" opacity={0.65} />,
-    flower: <LotusFlowerDoodle size={52} color="#276345" opacity={0.65} />,
-    tea: <TeaCupDoodle size={52} color="#276345" opacity={0.65} />,
-    tonic: <BottleTonicDoodle size={52} color="#276345" opacity={0.65} />,
+    leaf: <AyurvedicLeafDoodle size={52} color="#2E6950" opacity={0.65} />,
+    mortar: <MortarPestleDoodle size={52} color="#2E6950" opacity={0.65} />,
+    flower: <LotusFlowerDoodle size={52} color="#2E6950" opacity={0.65} />,
+    tea: <TeaCupDoodle size={52} color="#2E6950" opacity={0.65} />,
+    tonic: <BottleTonicDoodle size={52} color="#2E6950" opacity={0.65} />,
   };
 
   return (

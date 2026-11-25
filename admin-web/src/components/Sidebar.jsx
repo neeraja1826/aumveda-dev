@@ -1,15 +1,14 @@
 import {
-  BarChart3,
   Boxes,
   LayoutDashboard,
   Package,
   Image,
-  Settings,
   ShoppingBag,
   Star,
   Store,
   Users,
   Wallet,
+  Settings,
   RotateCcw,
   TicketPercent,
   Headset,
@@ -17,7 +16,7 @@ import {
 
 import { useLocation, useNavigate } from 'react-router-dom';
 
-export const ADMIN_PAGES = {
+const ADMIN_PAGES = {
   DASHBOARD: 'Dashboard',
   PRODUCTS: 'Products',
   CATEGORIES: 'Categories',
@@ -29,7 +28,6 @@ export const ADMIN_PAGES = {
   RETURNS: 'Returns',
   REVIEWS: 'Reviews',
   FINANCE: 'Finance',
-  REPORTS: 'Reports',
   SETTINGS: 'Settings',
   SUPPORT: 'Support',
 };
@@ -46,7 +44,6 @@ const links = [
   [ADMIN_PAGES.RETURNS, RotateCcw, '/admin/returns'],
   [ADMIN_PAGES.REVIEWS, Star, '/admin/reviews'],
   [ADMIN_PAGES.FINANCE, Wallet, '/admin/finance'],
-  [ADMIN_PAGES.REPORTS, BarChart3, '/admin/reports'],
   [ADMIN_PAGES.SETTINGS, Settings, '/admin/settings'],
   [ADMIN_PAGES.SUPPORT, Headset, '/admin/support'],
 ];

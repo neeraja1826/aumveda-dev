@@ -556,7 +556,7 @@ export default function Support() {
         .support-card {
           padding: 20px 22px;
           background: white;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 18px;
           box-shadow: 0 8px 24px -4px rgba(18, 61, 43, 0.07);
           transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
@@ -594,7 +594,7 @@ export default function Support() {
         .support-filters input,
         .support-filters select {
           height: 42px;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           border-radius: 10px;
           padding: 0 14px;
           background: white;
@@ -606,8 +606,8 @@ export default function Support() {
         .support-filters input:focus,
         .support-filters select:focus {
           outline: none;
-          border-color: #276345;
-          box-shadow: 0 0 0 3px rgba(39, 99, 69, 0.12);
+          border-color: #2E6950;
+          box-shadow: 0 0 0 3px rgba(46, 105, 80, 0.12);
         }
 
         .support-filters input {
@@ -618,7 +618,7 @@ export default function Support() {
         .support-table-wrapper {
           overflow-x: auto;
           background: white;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 18px;
           box-shadow: 0 8px 24px -4px rgba(18, 61, 43, 0.06);
         }
@@ -684,7 +684,7 @@ export default function Support() {
           text-transform: uppercase;
           letter-spacing: 0.05em;
           background: #FAFDF9;
-          border-bottom: 1px solid #E2ECE0;
+          border-bottom: 1px solid #E7EAE2;
         }
 
         .support-table tbody tr {
@@ -729,9 +729,9 @@ export default function Support() {
         }
 
         .support-status-resolved {
-          background: #DCFCE7 !important;
-          color: #15803D !important;
-          border: 1px solid #BBF7D0 !important;
+          background: #EDF6EB !important;
+          color: #28653F !important;
+          border: 1px solid #B7D9AD !important;
         }
 
         .support-status-closed {
@@ -765,7 +765,7 @@ export default function Support() {
         }
 
         .support-view-btn {
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           background: #FAFDF9;
           color: var(--brand-deep);
           font-weight: 600;
@@ -809,7 +809,7 @@ export default function Support() {
           border-radius: 20px;
           padding: 28px 32px;
           box-shadow: 0 25px 65px -12px rgba(10, 31, 20, 0.28);
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
         }
 
         .support-modal-header {
@@ -830,7 +830,7 @@ export default function Support() {
         .support-close {
           width: 36px;
           height: 36px;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 50%;
           background: #FAFDF9;
           color: var(--brand-deep);
@@ -854,7 +854,7 @@ export default function Support() {
           gap: 14px;
           padding: 18px 20px;
           background: #FAFDF9;
-          border: 1px solid #E2ECE0;
+          border: 1px solid #E7EAE2;
           border-radius: 14px;
           margin-bottom: 20px;
         }
@@ -876,7 +876,7 @@ export default function Support() {
 
         .support-ticket-meta select {
           width: 100%;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           border-radius: 8px;
           padding: 8px 10px;
           background: white;
@@ -901,7 +901,7 @@ export default function Support() {
 
         .support-customer {
           padding-bottom: 18px;
-          border-bottom: 1px solid #E2ECE0;
+          border-bottom: 1px solid #E7EAE2;
         }
 
         .support-customer p {
@@ -924,7 +924,7 @@ export default function Support() {
 
         .support-message-customer {
           background: #FAFDF9;
-          border-color: #E2ECE0;
+          border-color: #E7EAE2;
         }
 
         .support-message-admin {
@@ -963,7 +963,7 @@ export default function Support() {
           width: 100%;
           box-sizing: border-box;
           resize: vertical;
-          border: 1px solid #D5E4D2;
+          border: 1px solid #E5EBE4;
           border-radius: 12px;
           padding: 14px;
           font: inherit;
@@ -974,8 +974,8 @@ export default function Support() {
 
         .support-reply textarea:focus {
           outline: none;
-          border-color: #276345;
-          box-shadow: 0 0 0 3px rgba(39, 99, 69, 0.12);
+          border-color: #2E6950;
+          box-shadow: 0 0 0 3px rgba(46, 105, 80, 0.12);
         }
 
         .support-reply button {
