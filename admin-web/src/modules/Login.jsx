@@ -1,8 +1,10 @@
 
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { apiRequest, setAdminToken } from '../services/api.js';
 
 export default function Login({ onLogin }) {
+  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -35,6 +37,7 @@ export default function Login({ onLogin }) {
 
       setAdminToken(result.access_token);
       onLogin();
+      navigate('/admin/dashboard', { replace: true });
     } catch (err) {
       setError(err.message || 'Unable to log in. Please try again.');
     } finally {

@@ -194,6 +194,25 @@ export const updateProductApproval = (
       method: 'PATCH',
     }
   );
+
+export const reviewProductRevision = (
+  productId,
+  revisionId,
+  approvalStatus
+) =>
+  apiRequest(
+    `/admin/products/${encodeURIComponent(
+      productId
+    )}/revision/${encodeURIComponent(
+      revisionId
+    )}/approval?approval_status=${encodeURIComponent(
+      approvalStatus
+    )}`,
+    {
+      method: 'PATCH',
+    }
+  );
+
 export const archiveProduct = (productId) =>
   apiRequest(
     `/admin/products/${encodeURIComponent(productId)}`,
