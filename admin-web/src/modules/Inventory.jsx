@@ -6,6 +6,7 @@ import {
   adjustInventoryStock,
 } from '../services/adminService.js';
 import { AyurvedicHeroBanner } from '../components/AyurvedicDoodles.jsx';
+import AdminTableWrapper from '../components/AdminTableWrapper.jsx';
 
 const formatDate = (value) => {
   if (!value) return '—';
@@ -698,7 +699,7 @@ const [stockFilter, setStockFilter] = useState('all');
             No matching stock records found.
           </div>
         ) : (
-          <div className="table-scroll">
+          <AdminTableWrapper className="table-scroll">
             <table className="data-table">
               <thead>
                 <tr>
@@ -722,30 +723,30 @@ const [stockFilter, setStockFilter] = useState('all');
 
                   return (
                     <tr key={item.id}>
-                      <td>
+                      <td className="admin-name-cell">
                         <div>
-                          <strong>
+                          <strong title={item.product_name || 'Unknown product'}>
                             {item.product_name || 'Unknown product'}
                           </strong>
-                          <div className="transaction-id">
+                          <div className="transaction-id" title={item.name || 'Unnamed variant'}>
                             {item.name || 'Unnamed variant'}
                           </div>
                         </div>
                       </td>
 
-                      <td>{item.sku || '—'}</td>
+                      <td className="admin-id-cell" title={item.sku || ''}>{item.sku || '—'}</td>
 
-                      <td>
+                      <td className="admin-number-cell">
                         {item.price == null
                           ? '—'
                           : `₹${Number(item.price).toLocaleString('en-IN')}`}
                       </td>
 
-                      <td>{quantity}</td>
+                      <td className="admin-number-cell">{quantity}</td>
 
-<td>{threshold} units</td>
+<td className="admin-number-cell">{threshold} units</td>
 
-<td>
+<td className="admin-status-cell">
   <span
     className={`transaction-type ${
       quantity <= threshold
@@ -757,7 +758,7 @@ const [stockFilter, setStockFilter] = useState('all');
   </span>
 </td>
 
-                      <td>
+                      <td className="admin-actions-cell">
                         <button
                           type="button"
                           className="inventory-refresh"
@@ -772,7 +773,7 @@ const [stockFilter, setStockFilter] = useState('all');
                 })}
               </tbody>
             </table>
-          </div>
+          </AdminTableWrapper>
         )}
       </div>
 
@@ -1074,7 +1075,7 @@ const [stockFilter, setStockFilter] = useState('all');
             </p>
           </div>
         ) : (
-          <div className="table-scroll">
+          <AdminTableWrapper className="table-scroll">
             <table className="data-table">
               <thead>
                 <tr>
@@ -1096,13 +1097,13 @@ const [stockFilter, setStockFilter] = useState('all');
                     <tr
                       key={item.id ?? `${getProductName(item)}-${index}`}
                     >
-                      <td>
+                      <td className="admin-id-cell" title={item.id ?? ''}>
                         <span className="transaction-id">
                           {item.id ?? '—'}
                         </span>
                       </td>
 
-                      <td>
+                      <td className="admin-name-cell" title={`${item.product_name || getProductName(item)} ${item.variant_name || item.variant_id || ''}`.trim()}>
   <div>
     <strong>{item.product_name || getProductName(item)}</strong>
     <div className="transaction-id">
@@ -1116,7 +1117,7 @@ const [stockFilter, setStockFilter] = useState('all');
   </div>
 </td>
 
-                      <td>
+                      <td className="admin-status-cell">
   <span
     className={`transaction-type ${
       /in|restock|addition|received/.test(
@@ -1133,7 +1134,7 @@ const [stockFilter, setStockFilter] = useState('all');
     {getTransactionType(item)}
   </span>
 </td>
-                      <td>
+                      <td className="admin-number-cell">
                         {quantity == null
                           ? '—'
                           : Number(quantity) > 0
@@ -1141,18 +1142,18 @@ const [stockFilter, setStockFilter] = useState('all');
                             : quantity}
                       </td>
 
-                      <td>
+                      <td className="admin-id-cell" title={item.notes || item.reference_type || item.reference_id || ''}>
   {item.notes ||
     item.reference_type ||
     item.reference_id ||
     '—'}
 </td>
 
-                      <td>
+                      <td className="admin-number-cell">
                         {formatDate(item.created_at || item.transaction_date)}
                       </td>
 
-                      <td>
+                      <td className="admin-actions-cell">
                         <button
                           type="button"
                           className="inventory-refresh"
@@ -1166,7 +1167,7 @@ const [stockFilter, setStockFilter] = useState('all');
                 })}
               </tbody>
             </table>
-          </div>
+          </AdminTableWrapper>
         )}
       </div>
     </section>

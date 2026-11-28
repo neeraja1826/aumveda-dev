@@ -281,7 +281,7 @@ export default function Support() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan="7" className="support-empty">
+                <td colSpan="7" className="support-empty support-loading">
                   Loading tickets...
                 </td>
               </tr>
@@ -360,7 +360,7 @@ export default function Support() {
             </div>
 
             {detailsLoading ? (
-              <div className="support-modal-loading">
+              <div className="loading-state support-modal-loading">
                 Loading ticket...
               </div>
             ) : (
@@ -511,11 +511,11 @@ export default function Support() {
 
         .support-header h1 {
           margin: 0 0 6px;
-          font-family: 'Playfair Display', Georgia, serif;
+          font-family: Georgia, "Times New Roman", serif;
           font-size: 28px;
-          font-weight: 700;
+          font-weight: 600;
           color: var(--brand-primary);
-          letter-spacing: -0.02em;
+          letter-spacing: -0.025em;
         }
 
         .support-header p {
@@ -821,10 +821,10 @@ export default function Support() {
 
         .support-modal-header h2 {
           margin: 8px 0 0;
-          font-family: 'Playfair Display', Georgia, serif;
+          font-family: Georgia, "Times New Roman", serif;
           font-size: 24px;
           color: var(--brand-primary);
-          font-weight: 700;
+          font-weight: 600;
         }
 
         .support-close {
@@ -894,8 +894,9 @@ export default function Support() {
         .support-conversation h3,
         .support-reply h3 {
           margin-bottom: 12px;
-          font-family: 'Playfair Display', Georgia, serif;
+          font-family: Georgia, "Times New Roman", serif;
           font-size: 18px;
+          font-weight: 600;
           color: var(--brand-primary);
         }
 

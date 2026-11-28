@@ -91,11 +91,13 @@ function NotificationHeader({ onBack, unreadCount }) {
             accessible
             accessibilityLabel={`${unreadCount} unread notifications`}
           >
-            <Ionicons
-              name="notifications-outline"
-              size={13}
-              color={colors.primary}
-            />
+            <View style={styles.countBadgeIconWrap}>
+              <Ionicons
+                name={unreadCount > 0 ? 'notifications' : 'notifications-outline'}
+                size={13}
+                color={colors.primary}
+              />
+            </View>
             {unreadCount > 0 && (
               <Text style={styles.countBadgeText}>
                 {unreadCount > 99 ? '99+' : unreadCount}
@@ -459,37 +461,63 @@ export default function NotificationsScreen() {
                       name={
                         notification.is_read
                           ? 'checkmark-done-outline'
-                          : 'notifications-outline'
+                          : 'notifications'
                       }
                       size={18}
-                      color={colors.primary}
+                      color={notification.is_read ? '#5F7165' : colors.primary}
                     />
                   </View>
                   <View style={styles.notificationCopy}>
                     <View style={styles.notificationMeta}>
-                      <Text style={styles.notificationType}>
+                      <Text
+                        style={[
+                          styles.notificationType,
+                          !notification.is_read && styles.notificationTypeUnread,
+                        ]}
+                      >
                         {formatNotificationType(notification.notification_type)}
                       </Text>
                       {!notification.is_read && (
-                        <Text style={styles.unreadLabel}>NEW</Text>
+                        <View style={styles.unreadBadgePill}>
+                          <View style={styles.unreadBadgeDot} />
+                          <Text style={styles.unreadLabel}>NEW</Text>
+                        </View>
                       )}
                     </View>
-                    <Text style={styles.notificationTitle}>
+                    <Text
+                      style={[
+                        styles.notificationTitle,
+                        !notification.is_read && styles.notificationTitleUnread,
+                      ]}
+                    >
                       {notification.title || 'Notification'}
                     </Text>
                     <Text style={styles.notificationMessage} numberOfLines={2}>
                       {notification.message || ''}
                     </Text>
-                    <Text style={styles.notificationTime}>
-                      {formatNotificationTime(notification.created_at)}
-                    </Text>
+                    <View style={styles.notificationTimeRow}>
+                      <Ionicons
+                        name="time-outline"
+                        size={11}
+                        color="#9A9488"
+                      />
+                      <Text style={styles.notificationTime}>
+                        {formatNotificationTime(notification.created_at)}
+                      </Text>
+                    </View>
                   </View>
-                  <Ionicons
-                    name="chevron-forward"
-                    size={17}
-                    color="#A3A89F"
-                    style={styles.notificationChevron}
-                  />
+                  <View
+                    style={[
+                      styles.notificationChevronWrap,
+                      !notification.is_read && styles.notificationChevronWrapUnread,
+                    ]}
+                  >
+                    <Ionicons
+                      name="chevron-forward"
+                      size={15}
+                      color={notification.is_read ? '#8D958C' : colors.primary}
+                    />
+                  </View>
                 </Pressable>
               ))}
 
@@ -606,44 +634,46 @@ export default function NotificationsScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FBF9F4',
   },
   safeHeaderArea: {
-    backgroundColor: '#EBF5EA',
+    backgroundColor: '#EDF6EC',
   },
   headerGradient: {
     width: '100%',
-    paddingTop: 4,
-    paddingBottom: 12,
-    borderBottomLeftRadius: 20,
-    borderBottomRightRadius: 20,
+    paddingTop: 6,
+    paddingBottom: 14,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
     borderWidth: 1,
     borderTopWidth: 0,
-    borderColor: '#CDE2CB',
+    borderColor: '#C9DFC7',
     shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 4,
   },
   header: {
-    minHeight: 46,
+    minHeight: 48,
     paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   circleButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#D4E6D2',
     backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
     elevation: 2,
   },
   circleButtonPressed: {
@@ -656,33 +686,46 @@ const styles = StyleSheet.create({
     marginHorizontal: 10,
   },
   headerEyebrow: {
-    color: '#65776C',
+    color: '#6A6554',
+    fontFamily: 'InterSemiBold',
     fontSize: 9,
     fontWeight: '700',
-    letterSpacing: 1.4,
-    marginBottom: 1,
+    letterSpacing: 1.7,
+    marginBottom: 2,
   },
   pageTitle: {
     color: colors.primary,
-    fontSize: 18,
-    fontWeight: '800',
+    fontFamily: 'PlayfairSemiBold',
+    fontSize: 21,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
   countBadge: {
-    minWidth: 48,
+    minWidth: 52,
+    height: 34,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: 14,
+    gap: 5,
+    paddingHorizontal: 10,
+    borderRadius: 17,
     borderWidth: 1,
-    borderColor: '#CDE2CB',
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    borderColor: '#C8DFC6',
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  countBadgeIconWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   countBadgeText: {
     color: colors.primary,
-    fontSize: 11,
+    fontFamily: 'InterSemiBold',
+    fontSize: 12,
     fontWeight: '700',
   },
   contentSafeArea: {
@@ -699,71 +742,77 @@ const styles = StyleSheet.create({
     maxWidth: 360,
     alignItems: 'center',
     gap: 12,
-    padding: 24,
-    borderRadius: 20,
+    padding: 26,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: '#EAE5DC',
+    borderColor: '#E8E0D1',
     backgroundColor: colors.white,
     shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
     elevation: 2,
   },
   stateIconOuter: {
-    width: 64,
-    height: 64,
+    width: 68,
+    height: 68,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 2,
-    borderRadius: 32,
+    borderRadius: 34,
+    borderWidth: 1,
+    borderColor: '#D4E6D3',
     backgroundColor: '#EAF5EA',
   },
   stateIconInner: {
-    width: 46,
-    height: 46,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 23,
+    borderRadius: 24,
     backgroundColor: colors.white,
     shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 1.5 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    elevation: 1.5,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
   },
   emptyTitle: {
     color: colors.primary,
-    fontSize: 17,
+    fontFamily: 'PlayfairSemiBold',
+    fontSize: 19,
     fontWeight: '700',
     textAlign: 'center',
   },
   stateText: {
     color: colors.textSecondary,
-    fontSize: 12,
-    lineHeight: 18,
+    fontFamily: 'InterRegular',
+    fontSize: 12.5,
+    lineHeight: 19,
     textAlign: 'center',
   },
   actionButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
-    marginTop: 5,
-    paddingHorizontal: 20,
-    paddingVertical: 11,
-    borderRadius: 20,
+    gap: 8,
+    marginTop: 6,
+    paddingHorizontal: 22,
+    paddingVertical: 13,
+    borderRadius: 16,
     backgroundColor: colors.primary,
     shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.18,
+    shadowRadius: 6,
     elevation: 3,
   },
   actionButtonText: {
     color: colors.white,
-    fontSize: 13,
+    fontFamily: 'InterSemiBold',
+    fontSize: 13.5,
     fontWeight: '700',
+    letterSpacing: 0.3,
   },
   buttonPressed: {
     opacity: 0.88,
@@ -771,9 +820,9 @@ const styles = StyleSheet.create({
   },
   listContent: {
     flexGrow: 1,
-    paddingHorizontal: 14,
-    paddingTop: 14,
-    paddingBottom: 24,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 28,
     gap: 12,
   },
   summaryCard: {
@@ -844,20 +893,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 9,
-    padding: 12,
-    borderRadius: 12,
+    padding: 13,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: '#E8C9C0',
-    backgroundColor: '#FFF8F5',
+    backgroundColor: '#FFF7F4',
   },
   errorText: {
     flex: 1,
     color: '#974638',
+    fontFamily: 'InterRegular',
     fontSize: 12,
     lineHeight: 17,
   },
   retryText: {
     color: colors.primary,
+    fontFamily: 'InterSemiBold',
     fontSize: 12,
     fontWeight: '700',
   },
@@ -865,68 +916,85 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    marginTop: 4,
-    marginBottom: 1,
+    marginTop: 2,
+    marginBottom: 4,
+    paddingHorizontal: 2,
   },
   sectionEyebrow: {
-    color: '#8C806C',
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 1.4,
+    color: '#9C732B',
+    fontFamily: 'InterSemiBold',
+    fontSize: 9.5,
+    fontWeight: '700',
+    letterSpacing: 1.6,
   },
   sectionTitle: {
-    marginTop: 3,
+    marginTop: 2,
     color: colors.primary,
-    fontSize: 17,
+    fontFamily: 'PlayfairSemiBold',
+    fontSize: 20,
     fontWeight: '700',
+    letterSpacing: 0.15,
   },
   sectionCount: {
-    minWidth: 29,
-    height: 29,
+    minWidth: 34,
+    height: 30,
+    paddingHorizontal: 10,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 15,
-    backgroundColor: '#E8F2E7',
+    borderWidth: 1,
+    borderColor: '#CBE0C9',
+    backgroundColor: '#EAF4EA',
   },
   sectionCountText: {
     color: colors.primary,
-    fontSize: 11,
+    fontFamily: 'InterSemiBold',
+    fontSize: 12,
     fontWeight: '700',
   },
   notificationCard: {
     minHeight: 104,
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 11,
-    padding: 14,
-    borderRadius: 16,
+    alignItems: 'center',
+    gap: 13,
+    paddingHorizontal: 15,
+    paddingVertical: 15,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#EAE5DC',
+    borderColor: '#EAE2D3',
     backgroundColor: colors.white,
     shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.035,
-    shadowRadius: 5,
-    elevation: 1,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.045,
+    shadowRadius: 8,
+    elevation: 2,
   },
   notificationUnread: {
-    borderColor: '#CDE2CB',
-    backgroundColor: '#FBFDF9',
+    borderColor: '#C5DEC4',
+    borderLeftWidth: 3.5,
+    borderLeftColor: colors.primary,
+    backgroundColor: '#FAFCF8',
+    shadowOpacity: 0.08,
   },
   notificationPressed: {
-    opacity: 0.82,
-    transform: [{ scale: 0.995 }],
+    opacity: 0.86,
+    transform: [{ scale: 0.992 }],
   },
   notificationIcon: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 20,
-    backgroundColor: '#F1F1EB',
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: '#E8E2D5',
+    backgroundColor: '#F5F3EC',
+    alignSelf: 'flex-start',
+    marginTop: 2,
   },
   notificationIconUnread: {
-    backgroundColor: '#E8F2E7',
+    borderColor: '#BBD7BC',
+    backgroundColor: '#E5F2E6',
   },
   notificationCopy: {
     flex: 1,
@@ -935,66 +1003,111 @@ const styles = StyleSheet.create({
   notificationMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 1,
   },
   notificationType: {
-    color: '#718074',
-    fontSize: 9,
+    flex: 1,
+    color: '#737E74',
+    fontFamily: 'InterSemiBold',
+    fontSize: 9.5,
     fontWeight: '700',
-    letterSpacing: 0.7,
+    letterSpacing: 0.85,
     textTransform: 'uppercase',
   },
+  notificationTypeUnread: {
+    color: '#3B5C4A',
+  },
+  unreadBadgePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#E8CFA0',
+    backgroundColor: '#FDF4E1',
+  },
+  unreadBadgeDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: '#B68022',
+  },
   unreadLabel: {
-    overflow: 'hidden',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 7,
-    color: '#8B6415',
-    backgroundColor: '#FFF5DF',
-    fontSize: 8,
+    color: '#885912',
+    fontFamily: 'InterSemiBold',
+    fontSize: 8.5,
     fontWeight: '800',
-    letterSpacing: 0.4,
+    letterSpacing: 0.6,
   },
   notificationTitle: {
-    color: colors.primary,
-    fontSize: 13,
+    color: '#1D3327',
+    fontFamily: 'InterSemiBold',
+    fontSize: 14,
     fontWeight: '700',
+    lineHeight: 19,
+  },
+  notificationTitleUnread: {
+    color: colors.primary,
   },
   notificationMessage: {
-    color: colors.textSecondary,
-    fontSize: 12,
-    lineHeight: 17,
+    color: '#636159',
+    fontFamily: 'InterRegular',
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
+  notificationTimeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 3,
   },
   notificationTime: {
-    color: colors.textLight,
-    fontSize: 10,
-    marginTop: 2,
+    color: '#8F8A7E',
+    fontFamily: 'InterMedium',
+    fontSize: 10.5,
   },
-  notificationChevron: {
-    marginTop: 11,
+  notificationChevronWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F5F3EC',
+  },
+  notificationChevronWrapUnread: {
+    backgroundColor: '#EAF4EA',
   },
   loadMoreButton: {
-    minHeight: 46,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
-    marginTop: 2,
-    borderRadius: 13,
+    marginTop: 4,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#DDE8D9',
+    borderColor: '#D4E3D1',
     backgroundColor: colors.white,
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 5,
+    elevation: 1,
   },
   loadMoreText: {
     color: colors.primary,
-    fontSize: 12,
+    fontFamily: 'InterSemiBold',
+    fontSize: 12.5,
     fontWeight: '700',
   },
   modalBackdrop: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0, 0, 0, 0.38)',
+    backgroundColor: 'rgba(13, 31, 22, 0.42)',
   },
   detailSheet: {
     maxHeight: '82%',
@@ -1002,29 +1115,36 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     paddingTop: 12,
     paddingBottom: 28,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    backgroundColor: colors.white,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+    borderColor: '#EAE2D3',
+    backgroundColor: '#FFFFFF',
   },
   detailHandle: {
-    width: 40,
+    width: 42,
     height: 4.5,
     alignSelf: 'center',
     marginBottom: 18,
-    borderRadius: 2,
-    backgroundColor: colors.border,
+    borderRadius: 3,
+    backgroundColor: '#D6CEBF',
   },
   detailHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 11,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1EBE0',
   },
   detailIconOuter: {
-    width: 38,
-    height: 38,
+    width: 42,
+    height: 42,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 19,
+    borderRadius: 21,
+    borderWidth: 1,
+    borderColor: '#C8DFC6',
     backgroundColor: '#EAF5EA',
   },
   detailHeaderCopy: {
@@ -1033,43 +1153,55 @@ const styles = StyleSheet.create({
   },
   detailEyebrow: {
     color: '#65776C',
-    fontSize: 9,
+    fontFamily: 'InterSemiBold',
+    fontSize: 9.5,
     fontWeight: '800',
-    letterSpacing: 0.9,
+    letterSpacing: 1,
     textTransform: 'uppercase',
   },
   detailStatus: {
     color: colors.textLight,
-    fontSize: 10,
+    fontFamily: 'InterMedium',
+    fontSize: 11,
   },
   detailClose: {
-    width: 34,
-    height: 34,
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 17,
-    backgroundColor: '#F4F3EF',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#EAE3D5',
+    backgroundColor: '#FAF7F1',
   },
   detailTitle: {
-    marginTop: 19,
+    marginTop: 18,
     color: colors.primary,
-    fontSize: 20,
+    fontFamily: 'PlayfairSemiBold',
+    fontSize: 21,
     fontWeight: '700',
-    lineHeight: 26,
+    lineHeight: 28,
   },
   detailTime: {
-    marginTop: 8,
-    color: colors.textLight,
-    fontSize: 11,
+    marginTop: 7,
+    color: '#8D897E',
+    fontFamily: 'InterMedium',
+    fontSize: 11.5,
   },
   detailMessageScroll: {
     flexGrow: 0,
     maxHeight: 250,
-    marginTop: 17,
-    marginBottom: 14,
+    marginTop: 16,
+    marginBottom: 16,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#EFE9DC',
+    backgroundColor: '#FBF9F4',
   },
   detailMessage: {
-    color: colors.textSecondary,
+    color: '#4F524A',
+    fontFamily: 'InterRegular',
     fontSize: 14,
     lineHeight: 22,
   },

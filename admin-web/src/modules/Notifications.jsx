@@ -1,7 +1,10 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
+  ArrowRight,
   Bell,
+  Eye,
+  Mail,
   ShoppingBag,
   Store,
   Package,
@@ -11,6 +14,7 @@ import {
   LifeBuoy,
   CheckCheck,
   RefreshCw,
+  Trash2,
 } from 'lucide-react';
 
 import { AyurvedicHeroBanner } from '../components/AyurvedicDoodles.jsx';
@@ -44,6 +48,8 @@ const notificationIcons = {
   vendor_product: Package,
   vendor_products: Package,
   vendor_product_updated: Package,
+  product_deletion_request: Trash2,
+  product_deletion_requests: Trash2,
   product_variant: Package,
   product_variants: Package,
   shipment: Truck,
@@ -71,6 +77,16 @@ const formatDate = (value) => {
 const formatNotificationType = (value) =>
   (value || 'general').replaceAll('_', ' ');
 
+function getNotificationGroup(item) {
+  const type = `${item.notification_type || ''} ${item.reference_type || ''}`
+    .toLowerCase();
+
+  if (/order|shipment|return|refund/.test(type)) return 'orders';
+  if (/product|inventory/.test(type)) return 'products';
+  if (/vendor|payout/.test(type)) return 'vendors';
+  return 'system';
+}
+
 export default function Notifications() {
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
@@ -81,6 +97,7 @@ export default function Notifications() {
   const [success, setSuccess] = useState('');
 
   const [markingAll, setMarkingAll] = useState(false);
+  const [activeFilter, setActiveFilter] = useState('all');
 
   const [reload, setReload] = useState(0);
 
@@ -92,7 +109,7 @@ export default function Notifications() {
     try {
       const [notificationResult, countResult] = await Promise.all([
         getAdminNotifications({
-          limit: 50,
+          limit: 100,
           offset: 0,
         }),
         getAdminUnreadCount(),
@@ -141,6 +158,20 @@ export default function Notifications() {
   }
 
   const readCount = items.filter((item) => item.is_read).length;
+  const filterOptions = [
+    { id: 'all', label: 'All', count: total },
+    { id: 'unread', label: 'Unread', count: unreadCount },
+    ...['orders', 'products', 'vendors', 'system'].map((id) => ({
+      id,
+      label: id[0].toUpperCase() + id.slice(1),
+      count: items.filter((item) => getNotificationGroup(item) === id).length,
+    })),
+  ];
+  const filteredItems = items.filter((item) => {
+    if (activeFilter === 'unread') return !item.is_read;
+    if (activeFilter === 'all') return true;
+    return getNotificationGroup(item) === activeFilter;
+  });
 
   return (
     <section className="module-page notifications-page">
@@ -169,35 +200,64 @@ export default function Notifications() {
       {/* Summary Cards */}
       <div className="notification-summary">
         <div className="notification-stat">
-          <span>Total Notifications</span>
-          <strong>{total}</strong>
+          <span className="notification-stat-icon">
+            <Bell size={18} />
+          </span>
+          <div className="notification-stat-copy">
+            <span>Total Notifications</span>
+            <strong>{total}</strong>
+          </div>
         </div>
 
         <div className="notification-stat">
-          <span>Unread Notifications</span>
-          <strong>{unreadCount}</strong>
+          <span className="notification-stat-icon">
+            <Mail size={18} />
+          </span>
+          <div className="notification-stat-copy">
+            <span>Unread Notifications</span>
+            <strong>{unreadCount}</strong>
+          </div>
         </div>
 
         <div className="notification-stat">
-          <span>Read on This Page</span>
-          <strong>{readCount}</strong>
+          <span className="notification-stat-icon">
+            <Eye size={18} />
+          </span>
+          <div className="notification-stat-copy">
+            <span>Read on This Page</span>
+            <strong>{readCount}</strong>
+          </div>
         </div>
       </div>
 
-      {/* Notifications List */}
-      <div className="module-card">
-        {/* Toolbar */}
-        <div className="notification-toolbar">
-          <button
-            type="button"
-            className="notification-mark-all"
-            onClick={handleMarkAllAsRead}
-            disabled={!unreadCount || markingAll}
-          >
-            <CheckCheck size={15} />
-            {markingAll ? 'Updating...' : 'Mark all as read'}
-          </button>
+      <div className="notification-toolbar">
+        <div className="notification-filters" role="group" aria-label="Filter notifications">
+          {filterOptions.map(({ id, label, count }) => (
+            <button
+              key={id}
+              type="button"
+              className={`notification-filter${activeFilter === id ? ' active' : ''}`}
+              aria-pressed={activeFilter === id}
+              onClick={() => setActiveFilter(id)}
+            >
+              {label} <span>({count})</span>
+            </button>
+          ))}
         </div>
+
+        <button
+          type="button"
+          className="notification-mark-all"
+          onClick={handleMarkAllAsRead}
+          disabled={!unreadCount || markingAll}
+        >
+          <CheckCheck size={15} />
+          {markingAll ? 'Updating...' : 'Mark all as read'}
+        </button>
+      </div>
+
+      {/* Notifications List */}
+      <div className="module-card notification-list-card">
 
         {/* Success Message */}
         {success && (
@@ -218,14 +278,16 @@ export default function Notifications() {
           <div className="loading-state">
             Loading notifications...
           </div>
-        ) : items.length === 0 ? (
+        ) : filteredItems.length === 0 ? (
           /* Empty State */
           <div className="notification-empty">
             <div className="notification-empty-icon">
               <Bell size={30} />
             </div>
 
-            <strong>No notifications found</strong>
+            <strong>
+              {items.length ? 'No notifications in this filter' : 'No notifications found'}
+            </strong>
 
             <span>
               Notifications will appear here when admin events are generated.
@@ -234,7 +296,7 @@ export default function Notifications() {
         ) : (
           /* Notification Items */
           <div className="notification-list">
-            {items.map((item) => {
+            {filteredItems.map((item) => {
               const Icon =
                 notificationIcons[item.reference_type] ||
                 notificationIcons[item.notification_type] ||
@@ -252,6 +314,9 @@ export default function Notifications() {
                     item.title || 'Notification',
                     item.is_read ? null : 'Unread',
                     item.message,
+                    item.vendor_name
+                      ? `Vendor ${item.vendor_name}`
+                      : null,
                     formatDate(item.created_at),
                     'Open notification details',
                   ].filter(Boolean).join('. ')}
@@ -279,6 +344,12 @@ export default function Notifications() {
                         {formatNotificationType(item.notification_type)}
                       </span>
 
+                      {item.vendor_name && (
+                        <span className="notification-vendor">
+                          Vendor: {item.vendor_name}
+                        </span>
+                      )}
+
                       <span className="notification-date">
                         {formatDate(item.created_at)}
                       </span>
@@ -289,6 +360,7 @@ export default function Notifications() {
                     <span className="notification-open-hint">
                       Open details
                     </span>
+                    <ArrowRight size={15} aria-hidden="true" />
                   </div>
                 </Link>
               );
@@ -317,6 +389,12 @@ export default function Notifications() {
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.notification-vendor {
+  color: #526461;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 @media (max-width: 768px) {

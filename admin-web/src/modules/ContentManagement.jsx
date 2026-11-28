@@ -3190,15 +3190,7 @@ export default function ContentManagement() {
               </div>
 
               {webCategoryCampaignLoading ? (
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    color: '#77746C',
-                  }}
-                >
-                  <Loader2 className="spin" size={20} />
+                <div className="loading-state">
                   Loading Web Category Campaigns...
                 </div>
               ) : webCategoryCampaigns.length === 0 ? (
@@ -3457,15 +3449,7 @@ export default function ContentManagement() {
               )}
 
               {shopByNeedLoading ? (
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    color: '#77746C',
-                  }}
-                >
-                  <Loader2 className="spin" size={20} />
+                <div className="loading-state">
                   Loading Shop by Need images...
                 </div>
               ) : shopByNeedImages.length === 0 ? (
@@ -3709,15 +3693,7 @@ export default function ContentManagement() {
               )}
 
               {mainPromoLoading ? (
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    color: '#77746C',
-                  }}
-                >
-                  <Loader2 className="spin" size={20} />
+                <div className="loading-state">
                   Loading Main Promo Banners...
                 </div>
               ) : !currentMainPromoBanner ? (
@@ -5906,7 +5882,7 @@ function AppHomeSections({
         {error && <Alert type="error" message={error} />}
 
         {loading ? (
-          <div style={{ minHeight: 180, display: 'grid', placeItems: 'center', color: '#77746C', fontSize: 13 }}>
+          <div className="loading-state" style={{ minHeight: 180, fontSize: 13 }}>
             Loading app sections...
           </div>
         ) : sections.length === 0 ? (
@@ -6291,7 +6267,7 @@ function WebHomeSections({
         {error && <Alert type="error" message={error} />}
 
         {loading ? (
-          <div style={{ minHeight: 220, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#77746C', fontSize: 13, border: '1px dashed #D9E0D6', borderRadius: 14, background: '#FAFCF9' }}>
+          <div className="loading-state" style={{ minHeight: 220, fontSize: 13, border: '1px dashed #D9E0D6', borderRadius: 14, background: '#FAFCF9' }}>
             Loading website sections...
           </div>
         ) : reorderableSections.length === 0 ? (
@@ -10546,9 +10522,8 @@ function CategoryCampaignManagement({
           </div>
 
           {loading ? (
-            <div style={campaignListMessageStyle}>
-              <Loader2 size={24} />
-              <p>Loading campaigns...</p>
+            <div className="loading-state" style={campaignListMessageStyle}>
+              Loading campaigns...
             </div>
           ) : campaigns.length === 0 ? (
             <div style={campaignListMessageStyle}>
@@ -10942,7 +10917,7 @@ function FAQManagement({ onBack }) {
         </div>
       </section>
       <section style={{ background: '#FFFFFF', border: '1px solid #E7EAE2', borderRadius: 18, overflow: 'hidden' }}>
-        {loading ? <div style={{ padding: 50, textAlign: 'center', color: '#77746C' }}>Loading FAQs...</div> : filteredFAQs.length === 0 ? <div style={{ padding: 50, textAlign: 'center', color: '#77746C' }}>No FAQs found.</div> : filteredFAQs.map((faq) => (
+        {loading ? <div className="loading-state" style={{ padding: 50 }}>Loading FAQs...</div> : filteredFAQs.length === 0 ? <div style={{ padding: 50, textAlign: 'center', color: '#77746C' }}>No FAQs found.</div> : filteredFAQs.map((faq) => (
           <div key={faq.id} style={{ padding: 20, borderBottom: '1px solid #EDF0EB' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 20, flexWrap: 'wrap' }}>
               <div style={{ minWidth: 0, flex: '1 1 420px' }}>

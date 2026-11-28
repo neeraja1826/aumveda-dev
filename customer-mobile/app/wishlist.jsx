@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -22,6 +22,7 @@ import { colors } from '../src/theme/colors';
 
 export default function WishlistScreen() {
   const router = useRouter();
+  const [refreshing, setRefreshing] = useState(false);
 
   // -----------------------------------------
   // WISHLIST
@@ -32,6 +33,15 @@ export default function WishlistScreen() {
     removeProduct,
     loadWishlist,
   } = useWishlist();
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await loadWishlist();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   // -----------------------------------------
   // CART
@@ -342,7 +352,7 @@ export default function WishlistScreen() {
   // EMPTY STATE
   // -----------------------------------------
   const renderEmpty = () => {
-    if (loading) {
+    if (loading && !refreshing) {
       return (
         <View style={styles.centerState}>
           <View style={styles.loadingCard}>
@@ -495,8 +505,8 @@ export default function WishlistScreen() {
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
-              refreshing={loading}
-              onRefresh={loadWishlist}
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
               tintColor={colors.primary}
               colors={[colors.primary]}
             />

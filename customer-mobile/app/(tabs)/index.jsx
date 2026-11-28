@@ -8,6 +8,7 @@ import React, {
 import {
   ActivityIndicator,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -169,6 +170,7 @@ export default function HomeScreen() {
 
   const [buyAgainProducts, setBuyAgainProducts] = useState([]);
   const [buyAgainLoading, setBuyAgainLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
 
   // ============================================================
@@ -316,29 +318,14 @@ export default function HomeScreen() {
   // LOAD HOME DATA
   // ============================================================
 
-  const loadHome = useCallback(async () => {
+  const loadHome = useCallback(async (forceRefresh = false) => {
     try {
       setError(null);
 
-      console.log('HOME AUTH:', {
-        loggedIn: Boolean(token),
-        hasToken: Boolean(token),
-      });
-
       const response = await getHomeData({
         token,
+        forceRefresh,
       });
-
-      console.log(
-        'JUST ARRIVED PRODUCTS:',
-        response.newArrivals
-      );
-
-      console.log(
-        'CATEGORY BANNERS:',
-        response.categoryBanners
-      );
-
       setData(response);
 
     } catch (error) {
@@ -359,15 +346,15 @@ export default function HomeScreen() {
   // LOAD BUY AGAIN PRODUCTS
   // ============================================================
 
-  const loadBuyAgain = useCallback(async () => {
+  const loadBuyAgain = useCallback(async (silent = false) => {
     if (!token) {
       setBuyAgainProducts([]);
-      setBuyAgainLoading(false);
+      if (!silent) setBuyAgainLoading(false);
       return;
     }
 
     try {
-      setBuyAgainLoading(true);
+      if (!silent) setBuyAgainLoading(true);
 
       const products = await getBuyAgainProducts(token);
 
@@ -379,7 +366,7 @@ export default function HomeScreen() {
       console.error('Buy Again API Error:', error);
       setBuyAgainProducts([]);
     } finally {
-      setBuyAgainLoading(false);
+      if (!silent) setBuyAgainLoading(false);
     }
   }, [token]);
 
@@ -388,9 +375,9 @@ export default function HomeScreen() {
   // LOAD ALL PRODUCTS
   // ============================================================
 
-  const loadAllProducts = useCallback(async () => {
+  const loadAllProducts = useCallback(async (silent = false) => {
     try {
-      setLoadingAllProducts(true);
+      if (!silent) setLoadingAllProducts(true);
       setAllProductsError(null);
 
       const products = [];
@@ -413,16 +400,29 @@ export default function HomeScreen() {
     } catch (error) {
       console.error('All Products API Error:', error);
 
-      setAllProducts([]);
+      if (!silent) setAllProducts([]);
       setAllProductsError(
         error?.message || 'Unable to load products.'
       );
 
     } finally {
-      setLoadingAllProducts(false);
+      if (!silent) setLoadingAllProducts(false);
     }
 
   }, []);
+
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([
+        loadHome(true),
+        loadBuyAgain(true),
+        loadAllProducts(true),
+      ]);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadAllProducts, loadBuyAgain, loadHome]);
 
 
   // ============================================================
@@ -627,6 +627,14 @@ export default function HomeScreen() {
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scroll}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor={activeHeaderTheme.accent}
+              colors={[activeHeaderTheme.accent]}
+            />
+          }
         >
 
           {/* HEADER */}

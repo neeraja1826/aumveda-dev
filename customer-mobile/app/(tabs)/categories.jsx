@@ -6,6 +6,7 @@ import {
   FlatList,
   Modal,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -83,6 +84,7 @@ export default function CategoriesScreen() {
   const [draftSortBy, setDraftSortBy] = useState('relevance');
 
   const [loadingProducts, setLoadingProducts] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
   // Sync the selected filter when navigation supplies a category.
@@ -159,6 +161,40 @@ export default function CategoriesScreen() {
       cancelled = true;
     };
   }, [selectedCategoryId, selectedSubcategoryId]);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    setError('');
+
+    const [categoryResult, productResult] = await Promise.allSettled([
+      getCategories(),
+      getProducts({
+        categoryId: selectedCategoryId || undefined,
+        subcategoryId: selectedSubcategoryId || undefined,
+        limit: 50,
+        offset: 0,
+      }),
+    ]);
+
+    if (categoryResult.status === 'fulfilled') {
+      setCategories(
+        Array.isArray(categoryResult.value) ? categoryResult.value : []
+      );
+    } else {
+      console.error('Categories refresh error:', categoryResult.reason);
+    }
+
+    if (productResult.status === 'fulfilled') {
+      setProducts(
+        Array.isArray(productResult.value) ? productResult.value : []
+      );
+    } else {
+      console.error('Products refresh error:', productResult.reason);
+      setError('Unable to load products. Please try again.');
+    }
+
+    setRefreshing(false);
+  };
 
   const getCategoryId = (category) =>
     category?.id ?? category?.category_id;
@@ -405,8 +441,16 @@ export default function CategoriesScreen() {
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
         ListEmptyComponent={
-          loadingProducts ? (
+          loadingProducts && !refreshing ? (
             <View style={styles.stateContainer}>
               <ActivityIndicator
                 size="large"
@@ -497,7 +541,14 @@ export default function CategoriesScreen() {
 
             <View style={styles.modalHeader}>
               <Text style={styles.modalHeading}>Filters &amp; Sorting</Text>
-              <Pressable onPress={clearDraftFilters} hitSlop={8}>
+              <Pressable
+                onPress={clearDraftFilters}
+                hitSlop={8}
+                style={({ pressed }) => [
+                  styles.clearFiltersPill,
+                  pressed && styles.footerButtonPressed,
+                ]}
+              >
                 <Text style={styles.clearFiltersText}>CLEAR ALL</Text>
               </Pressable>
             </View>
@@ -512,54 +563,73 @@ export default function CategoriesScreen() {
                   { label: 'Rating', value: 'rating', icon: 'star-outline' },
                   { label: 'Stock', value: 'availability', icon: 'cube-outline' },
                   { label: 'Sort By', value: 'sort', icon: 'swap-vertical-outline' },
-                ].map((tab) => (
-                  <Pressable
-                    key={tab.value}
-                    style={[
-                      styles.filterTab,
-                      activeFilterTab === tab.value && styles.activeFilterTab,
-                    ]}
-                    onPress={() => setActiveFilterTab(tab.value)}
-                  >
-                    <Ionicons
-                      name={tab.icon}
-                      size={15}
-                      color={
-                        activeFilterTab === tab.value
-                          ? '#123D2B'
-                          : '#77776E'
-                      }
-                    />
-                    <Text
+                ].map((tab) => {
+                  const isTabActive = activeFilterTab === tab.value;
+                  return (
+                    <Pressable
+                      key={tab.value}
                       style={[
-                        styles.filterTabText,
-                        activeFilterTab === tab.value &&
-                          styles.activeFilterTabText,
+                        styles.filterTab,
+                        isTabActive && styles.activeFilterTab,
                       ]}
+                      onPress={() => setActiveFilterTab(tab.value)}
                     >
-                      {tab.label}
-                    </Text>
-                  </Pressable>
-                ))}
+                      <View
+                        style={[
+                          styles.filterTabIconWrap,
+                          isTabActive && styles.filterTabIconWrapActive,
+                        ]}
+                      >
+                        <Ionicons
+                          name={tab.icon}
+                          size={14}
+                          color={isTabActive ? '#123D2B' : '#77776E'}
+                        />
+                      </View>
+                      <Text
+                        style={[
+                          styles.filterTabText,
+                          isTabActive && styles.activeFilterTabText,
+                        ]}
+                      >
+                        {tab.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
 
               <ScrollView
                 style={styles.filterOptions}
+                contentContainerStyle={styles.filterOptionsContent}
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
               >
                 {activeFilterTab === 'category' && (
                   <View>
                     <Text style={styles.filterSectionTitle}>Main Category</Text>
+                    <Text style={styles.filterHelperText}>
+                      Select a collection to refine your results
+                    </Text>
 
                     <Pressable
-                      style={styles.filterChoice}
+                      style={[
+                        styles.filterChoice,
+                        !draftCategoryId && styles.filterChoiceSelected,
+                      ]}
                       onPress={() => {
                         setDraftCategoryId('');
                         setDraftSubcategoryId('');
                       }}
                     >
-                      <Text style={styles.filterChoiceText}>All Products</Text>
+                      <Text
+                        style={[
+                          styles.filterChoiceText,
+                          !draftCategoryId && styles.filterChoiceTextSelected,
+                        ]}
+                      >
+                        All Products
+                      </Text>
                       <Ionicons
                         name={
                           !draftCategoryId
@@ -567,7 +637,7 @@ export default function CategoriesScreen() {
                             : 'radio-button-off'
                         }
                         size={19}
-                        color="#123D2B"
+                        color={!draftCategoryId ? '#123D2B' : '#8A938A'}
                       />
                     </Pressable>
 
@@ -585,13 +655,21 @@ export default function CategoriesScreen() {
                       return (
                         <View key={categoryIdString}>
                           <Pressable
-                            style={styles.filterChoice}
+                            style={[
+                              styles.filterChoice,
+                              isSelected && styles.filterChoiceSelected,
+                            ]}
                             onPress={() => {
                               setDraftCategoryId(categoryIdString);
                               setDraftSubcategoryId('');
                             }}
                           >
-                            <Text style={styles.filterChoiceText}>
+                            <Text
+                              style={[
+                                styles.filterChoiceText,
+                                isSelected && styles.filterChoiceTextSelected,
+                              ]}
+                            >
                               {getCategoryName(category)}
                             </Text>
                             <Ionicons
@@ -601,7 +679,7 @@ export default function CategoriesScreen() {
                                   : 'radio-button-off'
                               }
                               size={19}
-                              color="#123D2B"
+                              color={isSelected ? '#123D2B' : '#8A938A'}
                             />
                           </Pressable>
                           {isSelected && categorySubcategories.map((subcategory) => {
@@ -615,12 +693,20 @@ export default function CategoriesScreen() {
                                 style={[
                                   styles.filterChoice,
                                   styles.subcategoryChoice,
+                                  isSubcategorySelected &&
+                                    styles.filterChoiceSelected,
                                 ]}
                                 onPress={() =>
                                   setDraftSubcategoryId(subcategoryId)
                                 }
                               >
-                                <Text style={styles.filterChoiceText}>
+                                <Text
+                                  style={[
+                                    styles.filterChoiceText,
+                                    isSubcategorySelected &&
+                                      styles.filterChoiceTextSelected,
+                                  ]}
+                                >
                                   {getCategoryName(subcategory)}
                                 </Text>
                                 <Ionicons
@@ -630,7 +716,11 @@ export default function CategoriesScreen() {
                                       : 'radio-button-off'
                                   }
                                   size={19}
-                                  color="#123D2B"
+                                  color={
+                                    isSubcategorySelected
+                                      ? '#123D2B'
+                                      : '#8A938A'
+                                  }
                                 />
                               </Pressable>
                             );
@@ -673,30 +763,42 @@ export default function CategoriesScreen() {
                       { label: '₹500 – ₹1,000', min: '500', max: '1000' },
                       { label: '₹1,000 – ₹2,000', min: '1000', max: '2000' },
                       { label: 'Above ₹2,000', min: '2000', max: '' },
-                    ].map((range) => (
-                      <Pressable
-                        key={range.label}
-                        style={styles.filterChoice}
-                        onPress={() => {
-                          setDraftMinPrice(range.min);
-                          setDraftMaxPrice(range.max);
-                        }}
-                      >
-                        <Text style={styles.filterChoiceText}>
-                          {range.label}
-                        </Text>
-                        <Ionicons
-                          name={
-                            draftMinPrice === range.min &&
-                            draftMaxPrice === range.max
-                              ? 'radio-button-on'
-                              : 'radio-button-off'
-                          }
-                          size={19}
-                          color="#355641"
-                        />
-                      </Pressable>
-                    ))}
+                    ].map((range) => {
+                      const isRangeSelected =
+                        draftMinPrice === range.min &&
+                        draftMaxPrice === range.max;
+                      return (
+                        <Pressable
+                          key={range.label}
+                          style={[
+                            styles.filterChoice,
+                            isRangeSelected && styles.filterChoiceSelected,
+                          ]}
+                          onPress={() => {
+                            setDraftMinPrice(range.min);
+                            setDraftMaxPrice(range.max);
+                          }}
+                        >
+                          <Text
+                            style={[
+                              styles.filterChoiceText,
+                              isRangeSelected && styles.filterChoiceTextSelected,
+                            ]}
+                          >
+                            {range.label}
+                          </Text>
+                          <Ionicons
+                            name={
+                              isRangeSelected
+                                ? 'radio-button-on'
+                                : 'radio-button-off'
+                            }
+                            size={19}
+                            color={isRangeSelected ? '#123D2B' : '#8A938A'}
+                          />
+                        </Pressable>
+                      );
+                    })}
                   </View>
                 )}
 
@@ -708,39 +810,61 @@ export default function CategoriesScreen() {
                     <Text style={styles.filterHelperText}>
                       Show products with this rating or higher
                     </Text>
-                    {[4, 3, 2, 0].map((rating) => (
-                      <Pressable
-                        key={rating}
-                        style={styles.filterChoice}
-                        onPress={() => setDraftMinRating(rating)}
-                      >
-                        <Text style={styles.filterChoiceText}>
-                          {rating === 0 ? 'All Ratings' : `${rating}★ & above`}
-                        </Text>
-                        <Ionicons
-                          name={
-                            draftMinRating === rating
-                              ? 'radio-button-on'
-                              : 'radio-button-off'
-                          }
-                          size={19}
-                          color="#355641"
-                        />
-                      </Pressable>
-                    ))}
+                    {[4, 3, 2, 0].map((rating) => {
+                      const isRatingSelected = draftMinRating === rating;
+                      return (
+                        <Pressable
+                          key={rating}
+                          style={[
+                            styles.filterChoice,
+                            isRatingSelected && styles.filterChoiceSelected,
+                          ]}
+                          onPress={() => setDraftMinRating(rating)}
+                        >
+                          <Text
+                            style={[
+                              styles.filterChoiceText,
+                              isRatingSelected && styles.filterChoiceTextSelected,
+                            ]}
+                          >
+                            {rating === 0 ? 'All Ratings' : `${rating}★ & above`}
+                          </Text>
+                          <Ionicons
+                            name={
+                              isRatingSelected
+                                ? 'radio-button-on'
+                                : 'radio-button-off'
+                            }
+                            size={19}
+                            color={isRatingSelected ? '#123D2B' : '#8A938A'}
+                          />
+                        </Pressable>
+                      );
+                    })}
                   </View>
                 )}
 
                 {activeFilterTab === 'availability' && (
                   <View>
                     <Text style={styles.filterSectionTitle}>Availability</Text>
+                    <Text style={styles.filterHelperText}>
+                      Choose ready-to-ship remedies
+                    </Text>
                     <Pressable
-                      style={styles.filterChoice}
+                      style={[
+                        styles.filterChoice,
+                        draftInStockOnly && styles.filterChoiceSelected,
+                      ]}
                       onPress={() =>
                         setDraftInStockOnly((previous) => !previous)
                       }
                     >
-                      <Text style={styles.filterChoiceText}>
+                      <Text
+                        style={[
+                          styles.filterChoiceText,
+                          draftInStockOnly && styles.filterChoiceTextSelected,
+                        ]}
+                      >
                         In Stock Only
                       </Text>
                       <Ionicons
@@ -748,7 +872,7 @@ export default function CategoriesScreen() {
                           draftInStockOnly ? 'checkbox' : 'square-outline'
                         }
                         size={21}
-                        color="#355641"
+                        color={draftInStockOnly ? '#123D2B' : '#8A938A'}
                       />
                     </Pressable>
                   </View>
@@ -759,30 +883,44 @@ export default function CategoriesScreen() {
                     <Text style={styles.filterSectionTitle}>
                       Sort Products By
                     </Text>
+                    <Text style={styles.filterHelperText}>
+                      Order your Ayurvedic catalog
+                    </Text>
                     {[
                       { label: 'Recommended', value: 'relevance' },
                       { label: 'Price: Low to High', value: 'price_low' },
                       { label: 'Price: High to Low', value: 'price_high' },
-                    ].map((option) => (
-                      <Pressable
-                        key={option.value}
-                        style={styles.filterChoice}
-                        onPress={() => setDraftSortBy(option.value)}
-                      >
-                        <Text style={styles.filterChoiceText}>
-                          {option.label}
-                        </Text>
-                        <Ionicons
-                          name={
-                            draftSortBy === option.value
-                              ? 'radio-button-on'
-                              : 'radio-button-off'
-                          }
-                          size={19}
-                          color="#355641"
-                        />
-                      </Pressable>
-                    ))}
+                    ].map((option) => {
+                      const isSortSelected = draftSortBy === option.value;
+                      return (
+                        <Pressable
+                          key={option.value}
+                          style={[
+                            styles.filterChoice,
+                            isSortSelected && styles.filterChoiceSelected,
+                          ]}
+                          onPress={() => setDraftSortBy(option.value)}
+                        >
+                          <Text
+                            style={[
+                              styles.filterChoiceText,
+                              isSortSelected && styles.filterChoiceTextSelected,
+                            ]}
+                          >
+                            {option.label}
+                          </Text>
+                          <Ionicons
+                            name={
+                              isSortSelected
+                                ? 'radio-button-on'
+                                : 'radio-button-off'
+                            }
+                            size={19}
+                            color={isSortSelected ? '#123D2B' : '#8A938A'}
+                          />
+                        </Pressable>
+                      );
+                    })}
                   </View>
                 )}
               </ScrollView>
@@ -1063,7 +1201,7 @@ const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.38)',
+    backgroundColor: 'rgba(13, 31, 22, 0.44)',
     position: 'relative',
   },
 
@@ -1075,20 +1213,27 @@ const styles = StyleSheet.create({
   filterModal: {
     height: '82%',
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+    borderColor: '#EAE2D3',
     overflow: 'hidden',
     zIndex: 1,
+    shadowColor: '#0D2D20',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.14,
+    shadowRadius: 16,
+    elevation: 16,
   },
 
   modalHandle: {
-    width: 44,
-    height: 4,
+    width: 42,
+    height: 4.5,
     borderRadius: 4,
-    backgroundColor: '#D6D1C7',
+    backgroundColor: '#D6CCBC',
     alignSelf: 'center',
-    marginTop: 10,
-    marginBottom: 12,
+    marginTop: 12,
+    marginBottom: 10,
   },
 
   modalHeader: {
@@ -1100,23 +1245,33 @@ const styles = StyleSheet.create({
   },
 
   modalHeading: {
-    fontSize: 18,
+    fontSize: 20,
     fontFamily: 'PlayfairSemiBold',
     fontWeight: '700',
     color: '#123D2B',
+    letterSpacing: 0.2,
+  },
+
+  clearFiltersPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#EAD7B0',
+    backgroundColor: '#FAF3E3',
   },
 
   clearFiltersText: {
     color: '#8C5915',
-    fontSize: 11.5,
+    fontSize: 10.5,
     fontFamily: 'InterSemiBold',
     fontWeight: '700',
-    letterSpacing: 0.4,
+    letterSpacing: 0.7,
   },
 
   modalDivider: {
     height: 1,
-    backgroundColor: '#EEEAE2',
+    backgroundColor: '#EBE4D7',
   },
 
   filterContent: {
@@ -1125,31 +1280,50 @@ const styles = StyleSheet.create({
   },
 
   filterSidebar: {
-    width: '35%',
-    backgroundColor: '#F7F4EC',
+    width: '34%',
+    backgroundColor: '#F6F2E9',
     borderRightWidth: 1,
-    borderRightColor: '#EFE8DE',
+    borderRightColor: '#EAE2D3',
+    paddingTop: 4,
   },
 
   filterTab: {
-    minHeight: 52,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    borderLeftWidth: 3,
+    gap: 9,
+    paddingHorizontal: 12,
+    borderLeftWidth: 3.5,
     borderLeftColor: 'transparent',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(234, 226, 211, 0.5)',
   },
 
   activeFilterTab: {
     backgroundColor: '#FFFFFF',
     borderLeftColor: '#123D2B',
+    borderTopWidth: 1,
+    borderTopColor: '#EAE2D3',
+    borderBottomColor: '#EAE2D3',
+  },
+
+  filterTabIconWrap: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'transparent',
+  },
+
+  filterTabIconWrapActive: {
+    backgroundColor: '#EAF4EA',
   },
 
   filterTabText: {
-    fontSize: 12.5,
-    fontFamily: 'InterRegular',
-    color: '#77776E',
+    fontSize: 12,
+    fontFamily: 'InterMedium',
+    color: '#737068',
   },
 
   activeFilterTabText: {
@@ -1161,105 +1335,145 @@ const styles = StyleSheet.create({
   filterOptions: {
     flex: 1,
     paddingHorizontal: 16,
-    paddingTop: 20,
+    paddingTop: 18,
+  },
+
+  filterOptionsContent: {
+    paddingBottom: 24,
   },
 
   filterSectionTitle: {
-    fontSize: 15,
+    fontSize: 17,
+    fontFamily: 'PlayfairSemiBold',
     fontWeight: '700',
-    color: '#26352D',
-    marginBottom: 6,
+    color: '#123D2B',
+    marginBottom: 4,
   },
 
   filterHelperText: {
-    fontSize: 11,
-    color: '#89877F',
-    marginBottom: 18,
+    fontSize: 11.5,
+    fontFamily: 'InterRegular',
+    color: '#827E74',
+    marginBottom: 16,
   },
 
   filterChoice: {
-    minHeight: 48,
+    minHeight: 49,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F2EDE4',
+    paddingHorizontal: 13,
+    marginBottom: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#EFEAE0',
+    backgroundColor: '#FCFBF8',
+  },
+
+  filterChoiceSelected: {
+    borderColor: '#B8D4B9',
+    backgroundColor: '#EEF6EE',
   },
 
   subcategoryChoice: {
-    paddingLeft: 14,
+    marginLeft: 12,
+    paddingLeft: 13,
+    borderLeftWidth: 2.5,
+    borderLeftColor: '#C5DEC4',
   },
 
   filterChoiceText: {
-    fontSize: 12.5,
+    flex: 1,
+    marginRight: 8,
+    fontSize: 13,
     fontFamily: 'InterRegular',
-    color: '#382F26',
+    color: '#323833',
+  },
+
+  filterChoiceTextSelected: {
+    fontFamily: 'InterSemiBold',
+    fontWeight: '600',
+    color: '#123D2B',
   },
 
   priceInputRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 18,
+    marginBottom: 16,
   },
 
   priceInput: {
     flex: 1,
-    height: 42,
+    height: 44,
     borderWidth: 1,
-    borderColor: '#E3DDD1',
-    borderRadius: 9,
-    paddingHorizontal: 9,
-    fontSize: 12,
-    color: '#26352D',
-    backgroundColor: '#FAF9F6',
+    borderColor: '#DED5C4',
+    borderRadius: 12,
+    paddingHorizontal: 11,
+    fontSize: 12.5,
+    fontFamily: 'InterMedium',
+    color: '#123D2B',
+    backgroundColor: '#FAF8F3',
   },
 
   priceSeparator: {
-    color: '#77776E',
+    color: '#7E7A70',
+    fontFamily: 'InterMedium',
     fontSize: 12,
   },
 
   modalFooter: {
-    minHeight: 74,
+    minHeight: 78,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    paddingBottom: 16,
     borderTopWidth: 1,
-    borderTopColor: '#EEEAE2',
+    borderTopColor: '#EAE2D3',
     backgroundColor: '#FFFFFF',
+    shadowColor: '#0D2D20',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 6,
   },
 
   closeFiltersButton: {
-    minHeight: 44,
+    minHeight: 46,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    borderRadius: 12,
-    backgroundColor: '#F3F1EC',
+    gap: 5,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E4DCCD',
+    backgroundColor: '#FAF7F0',
   },
 
   closeFiltersText: {
-    color: '#26352D',
-    fontSize: 10,
+    color: '#123D2B',
+    fontFamily: 'InterSemiBold',
+    fontSize: 11,
     fontWeight: '700',
+    letterSpacing: 0.4,
   },
 
   footerButtonPressed: {
-    opacity: 0.8,
+    opacity: 0.84,
+    transform: [{ scale: 0.98 }],
   },
 
   footerInfo: {
     flex: 1,
+    paddingHorizontal: 2,
   },
 
   footerCount: {
-    fontSize: 14,
+    fontSize: 14.5,
     fontFamily: 'InterSemiBold',
     fontWeight: '700',
     color: '#123D2B',
@@ -1268,18 +1482,24 @@ const styles = StyleSheet.create({
   footerSubtext: {
     fontSize: 10.5,
     fontFamily: 'InterRegular',
-    color: '#89877F',
+    color: '#7E7B72',
     marginTop: 2,
   },
 
   applyButton: {
-    minWidth: 130,
+    minWidth: 134,
+    minHeight: 46,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 12,
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
     borderRadius: 14,
     backgroundColor: '#123D2B',
+    shadowColor: '#123D2B',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    elevation: 3,
   },
 
   applyButtonText: {
@@ -1287,6 +1507,6 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontFamily: 'InterSemiBold',
     fontWeight: '800',
-    letterSpacing: 0.6,
+    letterSpacing: 0.7,
   },
 });

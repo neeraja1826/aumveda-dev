@@ -1,11 +1,13 @@
 import React, {
   useEffect,
+  useRef,
   useState,
 } from 'react';
 
 import {
   ActivityIndicator,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -121,8 +123,10 @@ const [reviewError, setReviewError] = useState('');
     index: 0,
   });
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [retryCount, setRetryCount] = useState(0);
+  const refreshRequested = useRef(false);
 
   // ==========================================================
   // RETRY HANDLER
@@ -130,6 +134,13 @@ const [reviewError, setReviewError] = useState('');
 
   const handleRetry = () => {
     if (!productSlug) return;
+    setRetryCount((count) => count + 1);
+  };
+
+  const handleRefresh = () => {
+    if (!productSlug || refreshing) return;
+    refreshRequested.current = true;
+    setRefreshing(true);
     setRetryCount((count) => count + 1);
   };
   const handlePickReviewImage = async () => {
@@ -227,9 +238,10 @@ useEffect(() => {
   return () => {
     active = false;
   };
-}, [product?.id]);
+}, [product?.id, retryCount]);
   useEffect(() => {
     let active = true;
+    const isRefresh = refreshRequested.current;
 
     if (!slug) {
       return () => {
@@ -241,7 +253,7 @@ useEffect(() => {
       .then(() => {
         if (!active) return null;
 
-        setLoading(true);
+        if (!isRefresh) setLoading(true);
         setError(null);
         return getProductBySlug(String(slug));
       })
@@ -249,7 +261,7 @@ useEffect(() => {
         if (!active) return;
 
         if (!data) {
-          setProduct(null);
+          if (!isRefresh) setProduct(null);
           setError('Product not found.');
           return;
         }
@@ -259,11 +271,15 @@ useEffect(() => {
       .catch((err) => {
         if (!active) return;
 
-        setProduct(null);
+        if (!isRefresh) setProduct(null);
         setError(err?.message || 'Unable to load product.');
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          setRefreshing(false);
+          refreshRequested.current = false;
+        }
       });
 
     return () => {
@@ -513,7 +529,6 @@ const rating = reviewCount > 0
 
   if (
     !slug ||
-    error ||
     !product
   ) {
     return (
@@ -661,7 +676,18 @@ const rating = reviewCount > 0
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor="#143828"
+            colors={['#143828']}
+          />
+        }
       >
+        {error ? (
+          <Text style={styles.errorText}>{error}</Text>
+        ) : null}
         {/* ===================================================
             HERO PRODUCT IMAGE STAGE
         =================================================== */}

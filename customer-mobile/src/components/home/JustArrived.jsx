@@ -295,10 +295,16 @@ function NewArrivalCard({ product, onPress }) {
   };
 
   const variant = product?.variant ?? null;
-  const variantId = variant?.id ?? null;
-  const itemKey = `${product?.id}-${variantId ?? 'default'}`;
+  const variantId =
+    variant?.id ??
+    product?.variant_id ??
+    null;
 
-  const cartItem = cartItems.find((item) => item.itemKey === itemKey);
+  const cartItem = cartItems.find(
+    (item) =>
+      String(item.productId) === String(product?.id) &&
+      String(item.variantId) === String(variantId)
+  );
   const quantity = Number(cartItem?.quantity ?? 0);
   const isAdded = quantity > 0;
 
@@ -353,13 +359,17 @@ function NewArrivalCard({ product, onPress }) {
   const handlePlus = (e) => {
     e?.stopPropagation?.();
     if (!requireLogin()) return;
-    increaseQuantity(itemKey);
+    if (cartItem?.itemKey) {
+      increaseQuantity(cartItem.itemKey);
+    }
   };
 
   const handleMinus = (e) => {
     e?.stopPropagation?.();
     if (!requireLogin()) return;
-    decreaseQuantity(itemKey);
+    if (cartItem?.itemKey) {
+      decreaseQuantity(cartItem.itemKey);
+    }
   };
 
   const handleWishlistToggle = (e) => {

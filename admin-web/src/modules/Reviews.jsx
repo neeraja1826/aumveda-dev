@@ -1,6 +1,15 @@
 
 import { useEffect, useMemo, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import {
+  CalendarDays,
+  MessageSquare,
+  Package,
+  RefreshCw,
+  Search,
+  Star,
+  Trash2,
+  UserRound,
+} from 'lucide-react';
 import {
   deleteAdminReview,
   getResource,
@@ -9,6 +18,7 @@ import { AyurvedicHeroBanner } from '../components/AyurvedicDoodles.jsx';
 import Pagination, {
   ADMIN_LIST_PAGE_SIZE,
 } from '../components/Pagination.jsx';
+import AdminTableWrapper from '../components/AdminTableWrapper.jsx';
 
 const formatDate = (value) => {
   if (!value) return '—';
@@ -25,10 +35,19 @@ const formatDate = (value) => {
 };
 
 const getCustomerName = (review) =>
-  review.customer_name || review.full_name || review.customer_id || 'Customer';
+  review.customer_name ||
+  review.customer?.full_name ||
+  review.full_name ||
+  'Customer';
 
 const getProductName = (review) =>
-  review.product_name || review.product?.name || review.product_id || '—';
+  review.product_name || review.product?.name || 'Product';
+
+const getProductImage = (review) =>
+  review.product_image_url ||
+  review.product?.image_url ||
+  review.product?.image ||
+  '';
 
 const getComment = (review) =>
   review.comment || review.content || review.review_text || review.description || 'No written feedback';
@@ -107,6 +126,8 @@ export default function Reviews() {
         item.title,
         getCustomerName(item),
         getProductName(item),
+        item.customer_id,
+        item.product_id,
         getComment(item),
         item.rating,
       ]
@@ -162,34 +183,59 @@ export default function Reviews() {
     <section className="module-page reviews-page">
       <style>{`
         .reviews-page {
+          gap: 12px;
+          margin-top: -14px;
           color: #26352D;
+        }
+
+        .reviews-page .aumveda-hero-banner {
+          margin-bottom: 0 !important;
         }
 
         .reviews-page .review-summary {
           display: grid;
-          grid-template-columns: minmax(180px, 240px);
-          gap: 14px;
-          margin-bottom: 20px;
+          grid-template-columns: minmax(180px, 202px);
+          margin-bottom: 0;
         }
 
         .reviews-page .review-stat {
-          padding: 17px 18px;
-          border: 1px solid #e4e9e1;
-          border-radius: 12px;
-          background: #fff;
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          min-height: 52px;
+          padding: 10px 13px;
+          border: 1px solid #f2e5b7;
+          border-radius: 13px;
+          background:
+            radial-gradient(ellipse at 100% 100%, #fff0bd 0, transparent 52%),
+            linear-gradient(110deg, #fffdf6, #fff8df);
+          box-shadow: 0 3px 12px rgba(131, 98, 21, 0.06);
+        }
+
+        .reviews-page .review-stat-icon {
+          display: grid;
+          width: 40px;
+          height: 40px;
+          flex: 0 0 40px;
+          place-items: center;
+          border: 1px solid #f3dfa0;
+          border-radius: 50%;
+          background: #fffaf0;
+          color: #e99a00;
         }
 
         .reviews-page .review-stat-label {
-          margin-bottom: 8px;
-          color: #737d73;
-          font-size: 12px;
+          margin-bottom: 2px;
+          color: #5a5141;
+          font-size: 11px;
+          font-weight: 600;
         }
 
         .reviews-page .review-stat-value {
           color: #26352D;
-          font-size: 25px;
-          font-weight: 650;
-          line-height: 1.2;
+          font-size: 22px;
+          font-weight: 700;
+          line-height: 1;
         }
 
         .reviews-page .review-toolbar {
@@ -197,59 +243,114 @@ export default function Reviews() {
           align-items: center;
           justify-content: space-between;
           flex-wrap: wrap;
-          gap: 12px;
-          padding: 15px 18px;
+          gap: 8px;
+          padding: 8px 12px;
           border-bottom: 1px solid #edf0eb;
         }
 
         .reviews-page .review-count {
-          color: #777f78;
-          font-size: 12px;
+          color: #535f54;
+          font-size: 11px;
+          font-weight: 600;
         }
 
         .reviews-page .review-controls {
           display: flex;
           flex-wrap: wrap;
-          gap: 10px;
+          gap: 8px;
         }
 
-        .reviews-page .review-controls input {
-          min-height: 36px;
-          max-width: 100%;
-          padding: 7px 10px;
+        .reviews-page .review-search {
+          display: flex;
+          align-items: center;
+          gap: 7px;
+          width: 270px;
+          min-height: 32px;
+          box-sizing: border-box;
+          padding: 0 9px;
           border: 1px solid #dfe5dc;
-          border-radius: 8px;
+          border-radius: 9px;
           background: #fff;
+          color: #66806b;
+        }
+
+        .reviews-page .review-search input {
+          min-height: 36px;
+          width: 100%;
+          max-width: 100%;
+          padding: 6px 0;
+          border: 0;
+          outline: 0;
+          background: transparent;
           color: #344438;
           font: inherit;
+          font-size: 11px;
+        }
+
+        .reviews-page .review-search:focus-within {
+          border-color: #9ab79a;
+          box-shadow: 0 0 0 2px rgba(84, 132, 82, 0.1);
+        }
+
+        .reviews-page .review-entity {
+          display: flex;
+          align-items: center;
+          min-width: 0;
+          gap: 8px;
+        }
+
+        .reviews-page .review-customer-avatar {
+          display: grid;
+          width: 25px;
+          height: 25px;
+          flex: 0 0 25px;
+          place-items: center;
+          border: 1px solid #d3e8c5;
+          border-radius: 50%;
+          background: #e4f2d8;
+          color: #345b2d;
+          font-size: 10px;
+          font-weight: 700;
+        }
+
+        .reviews-page .review-entity-copy {
+          min-width: 0;
+        }
+
+        .reviews-page .review-customer,
+        .reviews-page .review-product {
+          overflow: hidden;
+          color: #26382c;
           font-size: 12px;
-        }
-
-        .reviews-page .review-controls input {
-          width: 210px;
-        }
-
-        .reviews-page .review-controls input:focus {
-          outline: 2px solid #cbd8c7;
-          outline-offset: 1px;
-        }
-
-        .reviews-page .review-customer {
-          min-width: 135px;
-          color: #354638;
-          font-weight: 600;
+          font-weight: 650;
+          text-overflow: ellipsis;
+          white-space: nowrap;
         }
 
         .reviews-page .review-id {
-          margin-top: 4px;
-          color: #8a9289;
-          font-size: 11px;
+          max-width: 145px;
+          margin-top: 2px;
+          overflow: hidden;
+          color: #869087;
+          font-size: 9px;
           font-weight: 400;
+          text-overflow: ellipsis;
+          white-space: nowrap;
         }
 
-        .reviews-page .review-product {
-          min-width: 130px;
-          color: #465448;
+        .reviews-page .review-product-image,
+        .reviews-page .review-product-image-fallback {
+          display: grid;
+          width: 32px;
+          height: 32px;
+          flex: 0 0 32px;
+          place-items: center;
+          overflow: hidden;
+          border: 1px solid #e5e9dd;
+          border-radius: 6px;
+          background: #f7f8f2;
+          color: #70816f;
+          object-fit: cover;
         }
 
         .reviews-page .data-table {
@@ -261,52 +362,72 @@ export default function Reviews() {
 
         .reviews-page .data-table th,
         .reviews-page .data-table td {
-          padding: 12px 14px;
+          padding: 7px 10px;
           vertical-align: middle;
+        }
+
+        .reviews-page .data-table thead th {
+          background: #edf6e8;
+          color: #263b2b;
+          font-size: 10px;
+          font-weight: 750;
+          text-transform: uppercase;
+          white-space: nowrap;
+        }
+
+        .reviews-page .review-column-label {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+        }
+
+        .reviews-page .data-table tbody td {
+          border-bottom: 1px solid #edf0eb;
         }
 
         .reviews-page .data-table th:nth-child(1),
         .reviews-page .data-table td:nth-child(1) {
-          width: 20%;
+          width: 24%;
         }
 
         .reviews-page .data-table th:nth-child(2),
         .reviews-page .data-table td:nth-child(2) {
-          width: 22%;
+          width: 20%;
         }
 
         .reviews-page .data-table th:nth-child(3),
         .reviews-page .data-table td:nth-child(3) {
-          width: 85px;
+          width: 9%;
         }
 
         .reviews-page .data-table th:nth-child(4),
         .reviews-page .data-table td:nth-child(4) {
-          width: 32%;
+          width: 21%;
         }
 
         .reviews-page .data-table th:nth-child(5),
         .reviews-page .data-table td:nth-child(5) {
-          width: 12%;
+          width: 11%;
         }
 
         .reviews-page .data-table th:nth-child(6),
         .reviews-page .data-table td:nth-child(6) {
-          width: 86px;
-          text-align: right;
+          width: 15%;
+          padding-right: 6px;
+          padding-left: 6px;
         }
 
         .reviews-page .review-rating {
           display: inline-flex;
           align-items: center;
-          gap: 4px;
-          padding: 3px 10px;
+          gap: 3px;
+          padding: 3px 7px;
           border: 1px solid #FDE68A;
           border-radius: 9999px;
           background: #FEF3C7;
           color: #B45309;
           font-weight: 600;
-          font-size: 11.5px;
+          font-size: 10px;
           white-space: nowrap;
         }
 
@@ -316,19 +437,19 @@ export default function Reviews() {
         }
 
         .reviews-page .review-comment {
-          min-width: 230px;
-          max-width: 360px;
-          color: #69736b;
+          color: #28332d;
           font-size: 12px;
-          line-height: 1.6;
+          line-height: 1.35;
           overflow-wrap: anywhere;
           white-space: normal;
         }
 
         .reviews-page .review-date {
-          min-width: 100px;
-          color: #737d73;
-          font-size: 12px;
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          color: #566259;
+          font-size: 11px;
           white-space: nowrap;
         }
 
@@ -367,12 +488,21 @@ export default function Reviews() {
 
         .reviews-page .review-view-button {
           white-space: nowrap;
+          min-height: 25px;
+          padding: 4px 8px;
+          border: 1px solid #d5e5ce;
+          border-radius: 999px;
+          background: #fbfef9;
+          color: #234a30;
+          font-size: 10px;
+          font-weight: 650;
         }
 
         .reviews-page .review-row-actions {
           display: flex;
           align-items: center;
-          gap: 8px;
+          justify-content: flex-start;
+          gap: 5px;
           white-space: nowrap;
         }
 
@@ -380,10 +510,10 @@ export default function Reviews() {
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          width: 36px;
-          height: 36px;
+          width: 25px;
+          height: 25px;
           border: 1px solid #F3CCCC;
-          border-radius: 8px;
+          border-radius: 7px;
           background: #FFF8F8;
           color: #A3332A;
           cursor: pointer;
@@ -447,9 +577,9 @@ export default function Reviews() {
         .review-detail-header h3 {
           margin: 0;
           color: var(--brand-primary);
-          font-family: 'Playfair Display', Georgia, serif;
+          font-family: Georgia, "Times New Roman", serif;
           font-size: 20px;
-          font-weight: 700;
+          font-weight: 600;
         }
 
         .review-detail-close {
@@ -527,15 +657,15 @@ export default function Reviews() {
           }
 
           .reviews-page .review-stat {
-            padding: 12px;
+            padding: 9px 11px;
           }
 
           .reviews-page .review-stat-label {
-            font-size: 11px;
+            font-size: 10px;
           }
 
           .reviews-page .review-stat-value {
-            font-size: 21px;
+            font-size: 20px;
           }
 
           .reviews-page .review-toolbar {
@@ -547,10 +677,34 @@ export default function Reviews() {
             width: 100%;
           }
 
-          .reviews-page .review-controls input {
+          .reviews-page .review-search {
             flex: 1;
             width: 100%;
             min-width: 0;
+          }
+
+          .reviews-page .data-table th,
+          .reviews-page .data-table td {
+            padding: 7px 8px;
+          }
+
+          .reviews-page .review-id {
+            max-width: 105px;
+          }
+
+          .reviews-page .review-product-image,
+          .reviews-page .review-product-image-fallback {
+            width: 27px;
+            height: 27px;
+            flex-basis: 27px;
+          }
+
+          .reviews-page .review-row-actions {
+            gap: 3px;
+          }
+
+          .reviews-page .review-view-button {
+            padding: 4px 6px;
           }
         }
 
@@ -564,7 +718,7 @@ export default function Reviews() {
       <AyurvedicHeroBanner
         eyebrow="AUMVEDA CUSTOMER TESTIMONIALS"
         title="Reviews, Ratings & Herbal Feedback"
-        description="Read customer feedback and remove reviews when necessary."
+        description="Track customer reviews, ratings and product feedback in one place."
         badgeText={`${items.length} Reviews`}
         doodle="flower"
       >
@@ -574,14 +728,20 @@ export default function Reviews() {
           onClick={() => setReload((current) => current + 1)}
           disabled={loading}
         >
+          <RefreshCw size={15} />
           Refresh
         </button>
       </AyurvedicHeroBanner>
 
       <div className="review-summary">
         <div className="review-stat">
-          <div className="review-stat-label">Customer reviews</div>
-          <div className="review-stat-value">{items.length}</div>
+          <div className="review-stat-icon" aria-hidden="true">
+            <Star size={23} />
+          </div>
+          <div>
+            <div className="review-stat-label">Customer Reviews</div>
+            <div className="review-stat-value">{items.length}</div>
+          </div>
         </div>
       </div>
 
@@ -592,16 +752,19 @@ export default function Reviews() {
           </span>
 
           <div className="review-controls">
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setCurrentPage(0);
-              }}
-              placeholder="Search reviews…"
-              aria-label="Search reviews"
-            />
+            <label className="review-search">
+              <Search size={15} aria-hidden="true" />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setCurrentPage(0);
+                }}
+                placeholder="Search reviews, product or customer…"
+                aria-label="Search reviews, product or customer"
+              />
+            </label>
           </div>
         </div>
 
@@ -620,20 +783,9 @@ export default function Reviews() {
           </div>
         ) : filteredItems.length === 0 ? (
           <div className="review-empty">
-            <svg
-              width="42"
-              height="42"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              style={{ color: '#9aa795' }}
-              aria-hidden="true"
-            >
-              <path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z" />
-            </svg>
+            <div className="aumveda-empty-icon-wrap">
+              <MessageSquare size={32} strokeWidth={1.7} color="#2e6d4b" aria-hidden="true" />
+            </div>
 
             <h3>
               {items.length === 0
@@ -648,15 +800,35 @@ export default function Reviews() {
             </p>
           </div>
         ) : (
-          <div className="table-scroll">
+          <AdminTableWrapper className="table-scroll">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Customer</th>
-                  <th>Product</th>
-                  <th>Rating</th>
-                  <th>Feedback</th>
-                  <th>Date</th>
+                  <th>
+                    <span className="review-column-label">
+                      <UserRound size={12} /> Customer
+                    </span>
+                  </th>
+                  <th>
+                    <span className="review-column-label">
+                      <Package size={12} /> Product
+                    </span>
+                  </th>
+                  <th>
+                    <span className="review-column-label">
+                      <Star size={12} /> Rating
+                    </span>
+                  </th>
+                  <th>
+                    <span className="review-column-label">
+                      <MessageSquare size={12} /> Feedback
+                    </span>
+                  </th>
+                  <th>
+                    <span className="review-column-label">
+                      <CalendarDays size={12} /> Date
+                    </span>
+                  </th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -664,22 +836,48 @@ export default function Reviews() {
               <tbody>
                 {pageItems.map((item) => (
                   <tr key={item.id}>
-                    <td>
-                      <div className="review-customer">
-                        {getCustomerName(item)}
-                      </div>
-                      <div className="review-id">
-                        ID: {item.id ?? '—'}
+                    <td className="admin-name-cell">
+                      <div className="review-entity">
+                        <div className="review-customer-avatar" aria-hidden="true">
+                          {getCustomerName(item).charAt(0).toUpperCase()}
+                        </div>
+                        <div className="review-entity-copy">
+                          <div className="review-customer" title={getCustomerName(item)}>
+                            {getCustomerName(item)}
+                          </div>
+                          <div className="review-id" title={item.customer_id || ''}>
+                            {item.customer_id || 'Customer'}
+                          </div>
+                        </div>
                       </div>
                     </td>
 
-                    <td>
-                      <div className="review-product">
-                        {getProductName(item)}
+                    <td className="admin-name-cell">
+                      <div className="review-entity">
+                        {getProductImage(item) ? (
+                          <img
+                            className="review-product-image"
+                            src={getProductImage(item)}
+                            alt=""
+                            loading="lazy"
+                          />
+                        ) : (
+                          <div className="review-product-image-fallback" aria-hidden="true">
+                            <Package size={15} />
+                          </div>
+                        )}
+                        <div className="review-entity-copy">
+                          <div className="review-product" title={getProductName(item)}>
+                            {getProductName(item)}
+                          </div>
+                          <div className="review-id" title={item.product_id || ''}>
+                            {item.product_id || 'Product'}
+                          </div>
+                        </div>
                       </div>
                     </td>
 
-                    <td>
+                    <td className="admin-number-cell">
                       <span className="review-rating">
                         <span className="review-star">★</span>
                         {item.rating ?? '—'}
@@ -694,11 +892,12 @@ export default function Reviews() {
 
                     <td>
                       <div className="review-date">
+                        <CalendarDays size={12} aria-hidden="true" />
                         {formatDate(item.created_at || item.updated_at)}
                       </div>
                     </td>
 
-                    <td>
+                    <td className="admin-actions-cell">
                       <div className="review-row-actions">
                         <button
                           type="button"
@@ -723,7 +922,7 @@ export default function Reviews() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminTableWrapper>
         )}
 
         {error && items.length > 0 && (
@@ -731,14 +930,15 @@ export default function Reviews() {
             {error}
           </div>
         )}
-        <Pagination
-          totalItems={filteredItems.length}
-          currentPage={reviewPage}
-          pageSize={ADMIN_LIST_PAGE_SIZE}
-          onPageChange={setCurrentPage}
-          loading={loading}
-          itemLabel="reviews"
-        />
+        {!loading && (
+          <Pagination
+            totalItems={filteredItems.length}
+            currentPage={reviewPage}
+            pageSize={ADMIN_LIST_PAGE_SIZE}
+            onPageChange={setCurrentPage}
+            itemLabel="reviews"
+          />
+        )}
       </div>
       {selectedReview && (
         <div

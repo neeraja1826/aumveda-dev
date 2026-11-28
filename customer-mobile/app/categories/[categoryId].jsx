@@ -3,6 +3,7 @@ import {
   FlatList,
   Image,
   Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   View,
@@ -71,6 +72,7 @@ export default function CategoryProductsPage() {
   const [products, setProducts] = useState([]);
 
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
 
   // ============================================================
@@ -88,11 +90,12 @@ export default function CategoryProductsPage() {
   }, [categoryId]);
 
 
-  const loadProducts = async () => {
+  const loadProducts = async (isRefresh = false) => {
 
     try {
 
-      setLoading(true);
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
 
 
       const data =
@@ -120,7 +123,8 @@ export default function CategoryProductsPage() {
 
     } finally {
 
-      setLoading(false);
+      if (isRefresh) setRefreshing(false);
+      else setLoading(false);
 
     }
 
@@ -669,6 +673,14 @@ const handleAddToCart = (product) => {
         }
         columnWrapperStyle={
           styles.columnWrapper
+        }
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => loadProducts(true)}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
         }
       />
 

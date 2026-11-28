@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime, timezone
 from typing import Literal
 from uuid import UUID
@@ -16,6 +17,8 @@ router = APIRouter(
     tags=["Admin Products"],
     dependencies=[Depends(get_current_admin)],
 )
+
+logger = logging.getLogger(__name__)
 
 ProductStatus = Literal[
     "draft", "pending", "active", "rejected", "archived"
@@ -90,7 +93,11 @@ def list_products(
             query = query.eq("status", status_filter)
 
         # New approval status filter
-        if approval_status:
+        if approval_status == "pending":
+            query = query.or_(
+                "approval_status.eq.pending,approval_status.is.null"
+            )
+        elif approval_status:
             query = query.eq("approval_status", approval_status)
 
         if category_id:
@@ -497,15 +504,121 @@ def update_product_status(
 # APPROVE / REJECT PRODUCT
 # ---------------------------------------------------------
 
+def _get_vendor_notification_recipients(vendor_id: str) -> list[str]:
+    try:
+        members_result = (
+            supabase.table("vendor_members")
+            .select("user_id")
+            .eq("vendor_id", vendor_id)
+            .eq("is_active", True)
+            .execute()
+        )
+    except Exception as exc:
+        logger.exception(
+            "Unable to load vendor notification recipients for %s",
+            vendor_id,
+        )
+        raise HTTPException(
+            503,
+            "Unable to prepare a notification for the vendor.",
+        ) from exc
+
+    recipient_ids = sorted({
+        str(member["user_id"])
+        for member in members_result.data or []
+        if member.get("user_id")
+    })
+    if not recipient_ids:
+        raise HTTPException(
+            409,
+            "The vendor has no active members to notify.",
+        )
+
+    return recipient_ids
+
+
+def _notify_vendor_of_product_rejection(
+    product_id: str,
+    product_name: str,
+    reason: str,
+    recipient_ids: list[str],
+) -> None:
+    message = (
+        f'Please update "{product_name}" and resubmit it for approval. '
+        f"Admin note: {reason}"
+    )
+    existing_result = (
+        supabase.table("notifications")
+        .select("id, recipient_id")
+        .in_("recipient_id", recipient_ids)
+        .eq("recipient_role", "vendor")
+        .eq("notification_type", "product_rejected")
+        .eq("reference_id", product_id)
+        .order("created_at", desc=True)
+        .execute()
+    )
+
+    latest_by_recipient = {}
+    for notification in existing_result.data or []:
+        recipient_id = str(notification.get("recipient_id") or "")
+        notification_id = notification.get("id")
+        if recipient_id and notification_id:
+            latest_by_recipient.setdefault(
+                recipient_id,
+                str(notification_id),
+            )
+
+    for notification_id in latest_by_recipient.values():
+        (
+            supabase.table("notifications")
+            .update({
+                "title": "Product changes requested",
+                "message": message,
+                "is_read": False,
+                "created_at": datetime.now(
+                    timezone.utc
+                ).isoformat(),
+            })
+            .eq("id", notification_id)
+            .execute()
+        )
+
+    missing_recipients = [
+        recipient_id
+        for recipient_id in recipient_ids
+        if recipient_id not in latest_by_recipient
+    ]
+    if missing_recipients:
+        supabase.table("notifications").insert([
+            {
+                "recipient_id": recipient_id,
+                "recipient_role": "vendor",
+                "title": "Product changes requested",
+                "message": message,
+                "notification_type": "product_rejected",
+                "reference_type": "product",
+                "reference_id": product_id,
+                "is_read": False,
+            }
+            for recipient_id in missing_recipients
+        ]).execute()
+
+
 @router.patch("/{product_id}/approval")
 def update_product_approval(
     product_id: UUID,
     approval_status: ApprovalStatus,
+    rejection_reason: str | None = Query(
+        default=None,
+        max_length=1000,
+    ),
 ):
     try:
         product_result = (
             supabase.table("products")
-            .select("id, approval_status, status")
+            .select(
+                "id, name, description, approval_status, status, vendor_id"
+            )
             .eq("id", str(product_id))
             .maybe_single()
             .execute()
@@ -515,6 +628,44 @@ def update_product_approval(
             raise HTTPException(
                 404,
                 "Product not found",
+            )
+
+        if (
+            approval_status == "approved"
+            and not str(
+                product_result.data.get("description") or ""
+            ).strip()
+        ):
+            raise HTTPException(
+                422,
+                "Product description is required.",
+            )
+
+        normalized_rejection_reason = (
+            rejection_reason.strip()
+            if rejection_reason is not None
+            else ""
+        )
+        if (
+            approval_status == "rejected"
+            and rejection_reason is not None
+            and not normalized_rejection_reason
+        ):
+            raise HTTPException(
+                422,
+                "Enter a reason to send to the vendor.",
+            )
+
+        notification_recipients = []
+        if approval_status == "rejected" and normalized_rejection_reason:
+            vendor_id = product_result.data.get("vendor_id")
+            if not vendor_id:
+                raise HTTPException(
+                    409,
+                    "This product has no vendor to notify.",
+                )
+            notification_recipients = (
+                _get_vendor_notification_recipients(str(vendor_id))
             )
 
         update_data = {
@@ -545,6 +696,27 @@ def update_product_approval(
                 "Product not found",
             )
 
+        if notification_recipients:
+            try:
+                _notify_vendor_of_product_rejection(
+                    product_id=str(product_id),
+                    product_name=str(
+                        product_result.data.get("name")
+                        or "your product"
+                    ),
+                    reason=normalized_rejection_reason,
+                    recipient_ids=notification_recipients,
+                )
+            except Exception as exc:
+                logger.exception(
+                    "Product %s was rejected but its vendor could not be notified",
+                    product_id,
+                )
+                raise HTTPException(
+                    503,
+                    "Product was rejected, but the vendor could not be notified.",
+                ) from exc
+
         return {
             "message": (
                 "Product approved successfully"
@@ -558,6 +730,10 @@ def update_product_approval(
         raise
 
     except Exception as exc:
+        logger.exception(
+            "Unable to update product approval for product %s",
+            product_id,
+        )
         raise HTTPException(
             500,
             "Unable to update product approval",
@@ -593,6 +769,7 @@ def review_product_revision(
 
     except Exception as exc:
         message = str(exc).lower()
+        print("PRODUCT REVISION REVIEW ERROR:", repr(exc))
         if "revision_not_found" in message:
             raise HTTPException(
                 404,
@@ -603,9 +780,93 @@ def review_product_revision(
                 409,
                 "Product revision has already been reviewed",
             ) from exc
+        if (
+            "admin_review_product_revision" in message
+            and (
+                "schema cache" in message
+                or "could not find the function" in message
+                or "function not found" in message
+            )
+        ):
+            raise HTTPException(
+                503,
+                (
+                    "Product revision approval is not configured in Supabase. "
+                    "Run the approval function SQL and refresh the API schema."
+                ),
+            ) from exc
         raise HTTPException(
             500,
             "Unable to review product revision",
+        ) from exc
+
+
+@router.patch("/{product_id}/deletion-request/{request_id}/approval")
+def review_product_deletion_request(
+    product_id: UUID,
+    request_id: UUID,
+    approval_status: Literal["approved", "rejected"],
+):
+    try:
+        result = supabase.rpc(
+            "admin_review_product_deletion_request",
+            {
+                "p_product_id": str(product_id),
+                "p_request_id": str(request_id),
+                "p_approval_status": approval_status,
+            },
+        ).execute()
+
+        if not result.data:
+            raise HTTPException(
+                500,
+                "Product deletion review returned no result",
+            )
+
+        return result.data
+
+    except HTTPException:
+        raise
+
+    except Exception as exc:
+        message = str(exc).lower()
+        print("PRODUCT DELETION REVIEW ERROR:", repr(exc))
+        if "deletion_request_not_found" in message:
+            raise HTTPException(
+                404,
+                "Pending product deletion request not found",
+            ) from exc
+        if "deletion_request_not_pending" in message:
+            raise HTTPException(
+                409,
+                "Product deletion request has already been reviewed",
+            ) from exc
+        if "product deletion approval is pending" in message:
+            raise HTTPException(
+                409,
+                (
+                    "The Supabase review function must mark the deletion "
+                    "request approved before marking the product deleted."
+                ),
+            ) from exc
+        if (
+            "admin_review_product_deletion_request" in message
+            and (
+                "schema cache" in message
+                or "could not find the function" in message
+                or "function not found" in message
+            )
+        ):
+            raise HTTPException(
+                503,
+                (
+                    "Product deletion approval is not configured in Supabase. "
+                    "Run the deletion approval function SQL and refresh the API schema."
+                ),
+            ) from exc
+        raise HTTPException(
+            500,
+            "Unable to review product deletion request",
         ) from exc
 
 

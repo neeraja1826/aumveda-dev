@@ -20,6 +20,7 @@ import Pagination, {
   ADMIN_LIST_PAGE_SIZE,
 } from '../components/Pagination.jsx';
 import { AyurvedicHeroBanner } from '../components/AyurvedicDoodles.jsx';
+import AdminTableWrapper from '../components/AdminTableWrapper.jsx';
 
 const emptySummary = {
   total_customers: 0,
@@ -385,7 +386,7 @@ export default function Customers() {
         eyebrow="AUMVEDA CLIENTELE & PATIENTS"
         title="Customers & Ayurvedic Profiles"
         description="View customer order histories, manage registered accounts, and support customer wellness journeys."
-        badgeText={`${items.length} Customers`}
+        badgeText={`${summary.total_customers} Customers`}
         doodle="tonic"
       >
         <button
@@ -462,19 +463,6 @@ export default function Customers() {
           <option value="6+">6+ orders</option>
         </select>
 
-        <select
-          value={customerTypeFilter}
-          onChange={(event) => {
-            setCustomerTypeFilter(event.target.value);
-            setCurrentPage(0);
-          }}
-          aria-label="Filter by customer type"
-        >
-          <option value="">Customer Type</option>
-          <option value="new">New</option>
-          <option value="returning">Returning</option>
-        </select>
-
         <button
           type="button"
           className={`customer-filter-button ${
@@ -499,19 +487,35 @@ export default function Customers() {
         </button>
 
         {showAdvancedFilters && (
-          <select
-            className="customer-active-filter"
-            value={activeFilter}
-            onChange={(event) => {
-              setActiveFilter(event.target.value);
-              setCurrentPage(0);
-            }}
-            aria-label="Filter by account status"
-          >
-            <option value="">All account statuses</option>
-            <option value="true">Active</option>
-            <option value="false">Inactive</option>
-          </select>
+          <>
+            <select
+              className="customer-active-filter"
+              value={activeFilter}
+              onChange={(event) => {
+                setActiveFilter(event.target.value);
+                setCurrentPage(0);
+              }}
+              aria-label="Filter by account status"
+            >
+              <option value="">All account statuses</option>
+              <option value="true">Active</option>
+              <option value="false">Inactive</option>
+            </select>
+
+            <select
+              className="customer-type-filter"
+              value={customerTypeFilter}
+              onChange={(event) => {
+                setCustomerTypeFilter(event.target.value);
+                setCurrentPage(0);
+              }}
+              aria-label="Filter by customer type"
+            >
+              <option value="">All customer types</option>
+              <option value="new">New</option>
+              <option value="returning">Returning</option>
+            </select>
+          </>
         )}
       </div>
 
@@ -533,7 +537,7 @@ export default function Customers() {
         ) : visibleItems.length === 0 ? (
           <div className="empty-state">No customers found.</div>
         ) : (
-          <div className="table-scroll">
+          <AdminTableWrapper className="table-scroll">
             <table className="data-table customer-table">
               <thead>
                 <tr>
@@ -555,6 +559,7 @@ export default function Customers() {
                   <th>Orders</th>
                   <th>Total Spent</th>
                   <th>Last Order</th>
+                  <th>Joined Date</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -572,7 +577,7 @@ export default function Customers() {
                         aria-label={`Select ${customer.full_name || 'customer'}`}
                       />
                     </td>
-                    <td>
+                    <td className="admin-name-cell">
                       <div className="customer-profile">
                         {customer.avatar_url ? (
                           <img
@@ -590,13 +595,12 @@ export default function Customers() {
                           </div>
                         )}
 
-                        <div>
-                          <strong>
+                        <div className="customer-profile-info">
+                          <strong
+                            title={customer.full_name || 'Unnamed customer'}
+                          >
                             {customer.full_name || 'Unnamed customer'}
                           </strong>
-                          <div className="customer-joined">
-                            Joined: {formatDate(customer.created_at)}
-                          </div>
                           <span
                             className={`customer-status ${customer.is_active ? 'active' : 'inactive'}`}
                           >
@@ -606,18 +610,21 @@ export default function Customers() {
                       </div>
                     </td>
 
-                    <td>
+                    <td className="admin-name-cell">
                       <div>{customer.email || '—'}</div>
                       <div className="customer-contact-phone">
                         {customer.phone || 'No phone'}
                       </div>
                     </td>
-                    <td>{Number(customer.order_count || 0)}</td>
-                    <td className="customer-total-spent">
+                    <td className="admin-number-cell">
+                      {Number(customer.order_count || 0)}
+                    </td>
+                    <td className="customer-total-spent admin-number-cell">
                       {formatCurrency(customer.total_spent)}
                     </td>
                     <td>{formatDate(customer.last_order_at)}</td>
-                    <td>
+                    <td>{formatDate(customer.created_at)}</td>
+                    <td className="admin-actions-cell">
                       <div className="customer-actions">
                         <button
                           type="button"
@@ -660,16 +667,17 @@ export default function Customers() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminTableWrapper>
         )}
-        <Pagination
-          totalItems={visibleItems.length}
-          currentPage={customerPage}
-          pageSize={ADMIN_LIST_PAGE_SIZE}
-          onPageChange={setCurrentPage}
-          loading={loading}
-          itemLabel="customers"
-        />
+        {!loading && (
+          <Pagination
+            totalItems={visibleItems.length}
+            currentPage={customerPage}
+            pageSize={ADMIN_LIST_PAGE_SIZE}
+            onPageChange={setCurrentPage}
+            itemLabel="customers"
+          />
+        )}
       </div>
 
       {selectedCustomer && (
@@ -926,9 +934,9 @@ export default function Customers() {
         .customers-page .customer-detail-section h3 {
           margin: 0 0 8px;
           color: var(--brand-primary);
-          font-family: 'Playfair Display', Georgia, serif;
+          font-family: Georgia, "Times New Roman", serif;
           font-size: 15px;
-          font-weight: 700;
+          font-weight: 600;
         }
 
         .customers-page .customer-detail-section p {
@@ -994,6 +1002,7 @@ export default function Customers() {
         }
 
         .customers-page .customer-table {
+          min-width: 830px;
           width: 100%;
           table-layout: fixed;
           border-collapse: separate;
@@ -1002,57 +1011,77 @@ export default function Customers() {
 
         .customers-page .customer-table th,
         .customers-page .customer-table td {
-          padding: 12px 14px;
+          padding: 9px 10px;
           vertical-align: middle;
+          font-size: 12px;
         }
 
         .customers-page .customer-table th:nth-child(1),
         .customers-page .customer-table td:nth-child(1) {
-          width: 48px;
+          width: 36px;
           text-align: center;
         }
 
         .customers-page .customer-table th:nth-child(2),
         .customers-page .customer-table td:nth-child(2) {
-          width: 32%;
+          width: 22%;
         }
 
         .customers-page .customer-table th:nth-child(3),
         .customers-page .customer-table td:nth-child(3) {
-          width: 25%;
+          width: 20%;
         }
 
         .customers-page .customer-table th:nth-child(4),
         .customers-page .customer-table td:nth-child(4) {
-          width: 10%;
+          width: 8%;
         }
 
         .customers-page .customer-table th:nth-child(5),
         .customers-page .customer-table td:nth-child(5) {
-          width: 13%;
+          width: 12%;
         }
 
         .customers-page .customer-table th:nth-child(6),
         .customers-page .customer-table td:nth-child(6) {
-          width: 12%;
+          width: 11%;
         }
 
         .customers-page .customer-table th:nth-child(7),
         .customers-page .customer-table td:nth-child(7) {
+          width: 11%;
+        }
+
+        .customers-page .customer-table th:nth-child(8),
+        .customers-page .customer-table td:nth-child(8) {
           width: 86px;
-          text-align: right;
+          text-align: center;
+        }
+
+        .customers-page .customer-profile-info {
+          display: flex;
+          min-width: 0;
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 4px;
+        }
+
+        .customers-page .customer-profile-info strong {
+          font-size: 12px;
+          line-height: 1.25;
         }
 
         .customers-page .customer-status {
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          padding: 4px 12px;
+          padding: 2px 7px;
           border-radius: 9999px;
-          font-size: 11.5px;
+          font-size: 9px;
           font-weight: 600;
-          letter-spacing: 0.2px;
-          margin-top: 4px;
+          line-height: 1.2;
+          letter-spacing: 0;
+          margin-top: 0;
         }
 
         .customers-page .customer-status.active {
@@ -1161,9 +1190,9 @@ export default function Customers() {
         .customers-page .customer-detail-section h3 {
           margin: 0 0 8px;
           color: var(--brand-primary);
-          font-family: 'Playfair Display', Georgia, serif;
+          font-family: Georgia, "Times New Roman", serif;
           font-size: 15px;
-          font-weight: 700;
+          font-weight: 600;
         }
 
         .customers-page .customer-detail-section p {
@@ -1193,8 +1222,9 @@ export default function Customers() {
         .customers-page-heading h1 {
           margin: 0 0 4px;
           color: var(--brand-primary);
-          font-family: 'Playfair Display', Georgia, serif;
+          font-family: Georgia, "Times New Roman", serif;
           font-size: 24px;
+          font-weight: 600;
         }
 
         .customer-summary-grid {
@@ -1209,36 +1239,37 @@ export default function Customers() {
           gap: 15px;
           min-height: 82px;
           padding: 14px 20px;
-          border: 1px solid #DDE9D9;
-          border-radius: 15px;
-          background: linear-gradient(110deg, #F0F7EC, #E0EFD8);
-          box-shadow: 0 4px 12px rgba(18, 61, 43, 0.05);
+          border: 1px solid #e3e9e1;
+          border-radius: 14px;
+          background: #ffffff;
+          box-shadow: 0 2px 8px rgba(20, 63, 44, 0.025);
         }
 
         .customer-summary-card.tone-gold {
-          border-color: #F0E2C7;
-          background: linear-gradient(110deg, #FFF8EB, #F8EBD3);
+          border-color: #e3e9e1;
+          background: #ffffff;
         }
 
         .customer-summary-icon {
           display: flex;
           align-items: center;
           justify-content: center;
-          width: 48px;
-          height: 48px;
-          flex: 0 0 48px;
-          border-radius: 50%;
-          background: rgba(255, 255, 255, 0.72);
-          color: #23613B;
+          width: 44px;
+          height: 44px;
+          flex: 0 0 44px;
+          border-radius: 11px;
+          background: #e7f1e5;
+          color: #2e6d4b;
         }
 
         .tone-gold .customer-summary-icon {
-          color: #A86B1D;
+          background: #f6f0e3;
+          color: #987b43;
         }
 
         .customer-summary-label {
           display: block;
-          color: #25382B;
+          color: #788a7c;
           font-size: 12px;
           font-weight: 600;
         }
@@ -1246,8 +1277,10 @@ export default function Customers() {
         .customer-summary-card strong {
           display: block;
           margin-top: 2px;
-          color: #111B14;
-          font-size: 23px;
+          color: #1c4935;
+          font-family: Georgia, "Times New Roman", serif;
+          font-size: 24px;
+          font-weight: 600;
           line-height: 1.15;
         }
 
@@ -1364,13 +1397,13 @@ export default function Customers() {
         }
 
         .customers-page .customer-table {
-          min-width: 880px;
+          min-width: 830px;
         }
 
         .customers-page .customer-table thead th {
-          background: #F0F5EF;
+          background: #e8f4df;
           color: #324839;
-          font-size: 10px;
+          font-size: 9px;
           letter-spacing: 0.04em;
           white-space: nowrap;
         }
@@ -1388,13 +1421,17 @@ export default function Customers() {
         }
 
         .customers-page .customer-profile {
-          min-width: 190px;
-          gap: 9px;
+          min-width: 0;
+          gap: 8px;
+        }
+
+        .customers-page .customer-profile-info strong {
+          font-size: 12px;
         }
 
         .customers-page .customer-avatar {
-          width: 34px;
-          height: 34px;
+          width: 30px;
+          height: 30px;
         }
 
         .customers-page .customer-avatar-fallback {
@@ -1416,7 +1453,7 @@ export default function Customers() {
 
         .customers-page .customer-actions {
           flex-wrap: nowrap;
-          gap: 6px;
+          gap: 5px;
         }
 
         .customer-action-button {

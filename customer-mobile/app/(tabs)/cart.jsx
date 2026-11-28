@@ -1,4 +1,5 @@
 import React, {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -8,6 +9,7 @@ import {
   ActivityIndicator,
   Image,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,25 +18,34 @@ import {
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { useCart } from '../../src/context/CartContext';
 import { useWishlist } from '../../src/context/WishlistContext';
-import { getProductById } from '../../src/services/productService';
+import { getProductDescriptionBySlug } from '../../src/services/productService';
+import { getAddresses } from '../../src/services/addressService';
+import { useAuth } from '../../src/context/AuthContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import CouponApplication from '../../src/components/CouponApplication';
-import {
-  clearStoredCoupon,
-  getStoredCoupon,
-} from '../../src/services/couponStorage';
+import { clearStoredCoupon } from '../../src/services/couponStorage';
+
+const LOCATION_STORAGE_KEY = '@aumveda_selected_location';
 
 export default function CartScreen() {
   const router = useRouter();
-  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const { token } = useAuth();
+  const [refreshing, setRefreshing] = useState(false);
   const [productDescriptions, setProductDescriptions] = useState({});
+  const [deliveryAddress, setDeliveryAddress] = useState(null);
+  const [addressLoading, setAddressLoading] = useState(true);
+  const [addressError, setAddressError] = useState('');
+  const [selectedItemKeys, setSelectedItemKeys] = useState([]);
+  const [bulkAction, setBulkAction] = useState(false);
   const requestedDescriptions = useRef(new Set());
   const isMounted = useRef(true);
+  const selectionInitialized = useRef(false);
+  const previousItemKeys = useRef([]);
 
   // -----------------------------------------
   // CART
@@ -42,8 +53,6 @@ export default function CartScreen() {
 
   const {
     cartItems,
-    cartCount,
-    subtotal,
     isEmpty,
     isCartLoaded,
     cartError,
@@ -53,41 +62,22 @@ export default function CartScreen() {
     removeFromCart,
   } = useCart();
 
-  useEffect(() => {
-    let active = true;
-    getStoredCoupon()
-      .then((coupon) => {
-        if (active) setAppliedCoupon(coupon);
-      })
-      .catch((error) => {
-        console.error('Unable to load the applied coupon:', error);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await reloadCart({ preserveItems: true });
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   useEffect(() => {
     if (!isCartLoaded || !isEmpty) return;
     clearStoredCoupon()
-      .then(() => setAppliedCoupon(null))
       .catch((error) => {
         console.error('Unable to clear the applied coupon:', error);
       });
   }, [isCartLoaded, isEmpty]);
-
-  const cartCoupon = appliedCoupon;
-  const couponContextKey = (cartItems || [])
-    .map((item) =>
-      `${item?.variantId || item?.variant_id || item?.variant?.id || item?.id}:${Number(item?.quantity || 1)}`
-    )
-    .sort()
-    .join('|');
-  const couponDiscount = cartCoupon?.applied
-    ? Math.min(Number(subtotal || 0), Number(cartCoupon.discount_amount || 0))
-    : 0;
-  const cartTotal = Math.max(0, Number(subtotal || 0) - couponDiscount);
 
   // -----------------------------------------
   // WISHLIST
@@ -96,6 +86,104 @@ export default function CartScreen() {
   const {
     addProduct,
   } = useWishlist();
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+
+      const loadDeliveryAddress = async () => {
+        if (!token) {
+          setDeliveryAddress(null);
+          setAddressError('');
+          setAddressLoading(false);
+          return;
+        }
+
+        setAddressLoading(true);
+        setAddressError('');
+
+        try {
+          const [response, storedLocation] = await Promise.all([
+            getAddresses(token),
+            AsyncStorage.getItem(LOCATION_STORAGE_KEY),
+          ]);
+          const addresses = Array.isArray(response)
+            ? response
+            : response?.addresses ??
+              response?.data?.addresses ??
+              response?.data ??
+              [];
+          const selectedLocationAddress = storedLocation
+            ? addresses.find((address) =>
+                [address.city, address.state]
+                  .filter(Boolean)
+                  .join(', ') === storedLocation
+              )
+            : null;
+          const address =
+            selectedLocationAddress ||
+            addresses.find((item) => item?.is_default === true) ||
+            addresses[0] ||
+            null;
+
+          if (active) setDeliveryAddress(address);
+        } catch (error) {
+          console.error('Unable to load the delivery address:', error);
+          if (active) {
+            setDeliveryAddress(null);
+            setAddressError(
+              error?.message || 'Unable to load the delivery address.'
+            );
+          }
+        } finally {
+          if (active) setAddressLoading(false);
+        }
+      };
+
+      void loadDeliveryAddress();
+
+      return () => {
+        active = false;
+      };
+    }, [token])
+  );
+
+  useEffect(() => {
+    if (!isCartLoaded) return;
+
+    const currentKeys = cartItems.map((item) => String(item.itemKey));
+
+    setSelectedItemKeys((currentKeysState) => {
+      if (!selectionInitialized.current) {
+        selectionInitialized.current = true;
+        return currentKeys;
+      }
+
+      const currentKeySet = new Set(currentKeys);
+      const previousKeySet = new Set(previousItemKeys.current);
+      const retainedKeys = currentKeysState.filter((key) =>
+        currentKeySet.has(key)
+      );
+      const newlyAddedKeys = currentKeys.filter(
+        (key) => !previousKeySet.has(key)
+      );
+
+      return [...retainedKeys, ...newlyAddedKeys];
+    });
+
+    previousItemKeys.current = currentKeys;
+  }, [cartItems, isCartLoaded]);
+
+  const selectedCartItems = cartItems.filter((item) =>
+    selectedItemKeys.includes(String(item.itemKey))
+  );
+  const allItemsSelected =
+    cartItems.length > 0 && selectedCartItems.length === cartItems.length;
+  const selectedSubtotal = selectedCartItems.reduce(
+    (total, item) =>
+      total + Number(item.price || 0) * Number(item.quantity || 0),
+    0
+  );
 
   useEffect(() => {
     return () => {
@@ -107,7 +195,7 @@ export default function CartScreen() {
     cartItems.forEach((item) => {
       if (
         item.description ||
-        !item.productId ||
+        !item.slug ||
         requestedDescriptions.current.has(item.itemKey)
       ) {
         return;
@@ -115,12 +203,8 @@ export default function CartScreen() {
 
       requestedDescriptions.current.add(item.itemKey);
 
-      getProductById(item.productId)
-        .then((product) => {
-          const description =
-            product?.description ??
-            product?.short_description;
-
+      getProductDescriptionBySlug(item.slug)
+        .then((description) => {
           if (
             isMounted.current &&
             typeof description === 'string' &&
@@ -133,102 +217,151 @@ export default function CartScreen() {
           }
         })
         .catch((error) => {
-          console.error(
-            'Cart product description error:',
-            error
-          );
+          if (error?.status !== 404) {
+            console.error(
+              'Cart product description lookup failed:',
+              error
+            );
+          }
         });
     });
   }, [cartItems]);
 
   // -----------------------------------------
-  // REMOVE ITEM
+  // CART ACTIONS
   // -----------------------------------------
 
-  const handleRemovePress = (item) => {
-    if (!item?.itemKey) {
-      return;
-    }
+  const toggleItemSelection = (itemKey) => {
+    const key = String(itemKey);
+    setSelectedItemKeys((current) =>
+      current.includes(key)
+        ? current.filter((selectedKey) => selectedKey !== key)
+        : [...current, key]
+    );
+  };
+
+  const handleRemoveSelected = () => {
+    if (selectedCartItems.length === 0 || bulkAction) return;
 
     Alert.alert(
-      'Remove Product',
-      `What would you like to do with "${item.name}"?`,
+      'Remove selected items',
+      `Remove ${selectedCartItems.length} selected ${
+        selectedCartItems.length === 1 ? 'item' : 'items'
+      } from your cart?`,
       [
+        { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Cancel',
-          style: 'cancel',
-        },
-
-        {
-          text: 'Remove from Cart',
+          text: 'Remove',
           style: 'destructive',
-          onPress: () => {
-            removeFromCart(
-              item.itemKey
-            );
-          },
-        },
-
-        {
-          text: 'Move to Wishlist',
           onPress: async () => {
+            setBulkAction(true);
             try {
-              const product = {
-                id: item.productId,
-                name: item.name,
-                slug: item.slug,
-                image: item.image,
-                price: item.price,
-
-                variant: item.variantId
-                  ? {
-                      id: item.variantId,
-                      name: item.variantName,
-                      price: item.price,
-                    }
-                  : null,
-              };
-
-              const result =
-                await addProduct(
-                  product
-                );
-
-              if (!result?.success) {
+              const results = await Promise.all(
+                selectedCartItems.map((item) =>
+                  removeFromCart(item.itemKey)
+                )
+              );
+              if (results.some((result) => !result)) {
                 Alert.alert(
-                  'Unable to move',
-                  result?.error?.message ||
-                    'Could not add this product to your wishlist.'
+                  'Some items were not removed',
+                  'Please try again for the remaining items.'
                 );
-
-                return;
               }
-
-              // Remove from cart only
-              // after wishlist succeeds.
-              removeFromCart(
-                item.itemKey
-              );
-
-              Alert.alert(
-                'Moved to Wishlist',
-                `${item.name} has been moved to your wishlist.`
-              );
-            } catch (error) {
-              console.error(
-                'MOVE TO WISHLIST ERROR:',
-                error
-              );
-
-              Alert.alert(
-                'Unable to move',
-                'Something went wrong. Please try again.'
-              );
+            } finally {
+              setBulkAction(false);
             }
           },
         },
       ]
     );
+  };
+
+  const handleMoveSelectedToWishlist = async () => {
+    if (selectedCartItems.length === 0 || bulkAction) return;
+
+    setBulkAction(true);
+    let movedCount = 0;
+    let failedCount = 0;
+
+    try {
+      for (const item of selectedCartItems) {
+        const product = {
+          id: item.productId,
+          name: item.name,
+          slug: item.slug,
+          image: item.image,
+          price: item.price,
+          variant: item.variantId
+            ? {
+                id: item.variantId,
+                name: item.variantName,
+                price: item.price,
+              }
+            : null,
+        };
+        const result = await addProduct(product);
+
+        if (!result?.success) {
+          failedCount += 1;
+          continue;
+        }
+
+        const removed = await removeFromCart(item.itemKey);
+        if (removed) movedCount += 1;
+        else failedCount += 1;
+      }
+
+      if (failedCount > 0) {
+        Alert.alert(
+          'Some items could not be moved',
+          `${movedCount} ${
+            movedCount === 1 ? 'item was' : 'items were'
+          } moved. Please try again for the rest.`
+        );
+      } else {
+        Alert.alert(
+          'Moved to Wishlist',
+          `${movedCount} ${
+            movedCount === 1 ? 'item was' : 'items were'
+          } moved to your wishlist.`
+        );
+      }
+    } finally {
+      setBulkAction(false);
+    }
+  };
+
+  const handleCheckout = () => {
+    if (selectedCartItems.length === 0) return;
+
+    router.push({
+      pathname: '/checkout',
+      params: {
+        selectedCartItemKeys: JSON.stringify(
+          selectedCartItems.map((item) => String(item.itemKey))
+        ),
+      },
+    });
+  };
+
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(tabs)');
+    }
+  };
+
+  const handleOpenAddress = () => {
+    if (!token) {
+      router.push({
+        pathname: '/(auth)/login',
+        params: { returnTo: '/(tabs)/cart' },
+      });
+      return;
+    }
+
+    router.push('/address');
   };
 
   const handleProductPress = (item) => {
@@ -267,76 +400,100 @@ export default function CartScreen() {
 
   if (cartError && isEmpty) {
     return (
-      <SafeAreaView style={styles.emptyContainer} edges={['top', 'bottom']}>
-        <Text
-          style={styles.emptyDescription}
-          accessibilityLiveRegion="polite"
+      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+        <ScrollView
+          contentContainerStyle={styles.emptyContainer}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor="#0F442C"
+              colors={['#0F442C']}
+            />
+          }
         >
-          {cartError}
-        </Text>
-        <Pressable
-          style={styles.shopButtonWrapper}
-          onPress={reloadCart}
-          accessibilityRole="button"
-          accessibilityLabel="Retry loading your cart"
-        >
-          <Text style={styles.shopButtonText}>Try Again</Text>
-        </Pressable>
+          <Text
+            style={styles.emptyDescription}
+            accessibilityLiveRegion="polite"
+          >
+            {cartError}
+          </Text>
+          <Pressable
+            style={styles.shopButtonWrapper}
+            onPress={() => reloadCart()}
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading your cart"
+          >
+            <Text style={styles.shopButtonText}>Try Again</Text>
+          </Pressable>
+        </ScrollView>
       </SafeAreaView>
     );
   }
 
   if (isEmpty) {
     return (
-      <SafeAreaView style={styles.emptyContainer} edges={['top', 'bottom']}>
-        <View style={styles.emptyIconWrapper}>
-          <View style={styles.emptyIconInner}>
-            <Ionicons name="bag-handle-outline" size={42} color="#A87E34" />
-          </View>
-        </View>
-
-        <Text style={styles.emptyTitle}>Your Cart is Empty</Text>
-
-        <Text style={styles.emptyDescription}>
-          Immerse yourself in authentic Ayurvedic wellness and discover pure botanical formulations crafted for daily harmony.
-        </Text>
-
-        <Pressable
-          style={({ pressed }) => [
-            styles.shopButtonWrapper,
-            pressed && styles.buttonPressed,
-          ]}
-          onPress={() => router.push('/products')}
-          accessibilityRole="button"
-          accessibilityLabel="Explore Formulations"
+      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+        <ScrollView
+          contentContainerStyle={styles.emptyContainer}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor="#0F442C"
+              colors={['#0F442C']}
+            />
+          }
         >
-          <LinearGradient
-            colors={['#F5D68E', '#DCA84E', '#B88226']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.shopButton}
-          >
-            <Text style={styles.shopButtonText}>Explore Formulations</Text>
-            <Ionicons name="arrow-forward" size={16} color="#082618" />
-          </LinearGradient>
-        </Pressable>
+          <View style={styles.emptyIconWrapper}>
+            <View style={styles.emptyIconInner}>
+              <Ionicons name="bag-handle-outline" size={42} color="#A87E34" />
+            </View>
+          </View>
 
-        <View style={styles.emptyTrustRow}>
-          <View style={styles.emptyTrustItem}>
-            <Ionicons name="sparkles" size={13} color="#A87E34" />
-            <Text style={styles.emptyTrustText}>100% Authentic</Text>
+          <Text style={styles.emptyTitle}>Your Cart is Empty</Text>
+
+          <Text style={styles.emptyDescription}>
+            Immerse yourself in authentic Ayurvedic wellness and discover pure botanical formulations crafted for daily harmony.
+          </Text>
+
+          <Pressable
+            style={({ pressed }) => [
+              styles.shopButtonWrapper,
+              pressed && styles.buttonPressed,
+            ]}
+            onPress={() => router.push('/products')}
+            accessibilityRole="button"
+            accessibilityLabel="Explore Formulations"
+          >
+            <LinearGradient
+              colors={['#F5D68E', '#DCA84E', '#B88226']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.shopButton}
+            >
+              <Text style={styles.shopButtonText}>Explore Formulations</Text>
+              <Ionicons name="arrow-forward" size={16} color="#082618" />
+            </LinearGradient>
+          </Pressable>
+
+          <View style={styles.emptyTrustRow}>
+            <View style={styles.emptyTrustItem}>
+              <Ionicons name="sparkles" size={13} color="#A87E34" />
+              <Text style={styles.emptyTrustText}>100% Authentic</Text>
+            </View>
+            <View style={styles.emptyTrustDivider} />
+            <View style={styles.emptyTrustItem}>
+              <Ionicons name="shield-checkmark" size={13} color="#A87E34" />
+              <Text style={styles.emptyTrustText}>Secure Checkout</Text>
+            </View>
+            <View style={styles.emptyTrustDivider} />
+            <View style={styles.emptyTrustItem}>
+              <Ionicons name="gift-outline" size={13} color="#A87E34" />
+              <Text style={styles.emptyTrustText}>Free Delivery</Text>
+            </View>
           </View>
-          <View style={styles.emptyTrustDivider} />
-          <View style={styles.emptyTrustItem}>
-            <Ionicons name="shield-checkmark" size={13} color="#A87E34" />
-            <Text style={styles.emptyTrustText}>Secure Checkout</Text>
-          </View>
-          <View style={styles.emptyTrustDivider} />
-          <View style={styles.emptyTrustItem}>
-            <Ionicons name="gift-outline" size={13} color="#A87E34" />
-            <Text style={styles.emptyTrustText}>Free Delivery</Text>
-          </View>
-        </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -346,32 +503,74 @@ export default function CartScreen() {
   // -----------------------------------------
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      {/* ---------------------------------- */}
-      {/* HEADER */}
-      {/* ---------------------------------- */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <View style={styles.eyebrowRow}>
-            <Ionicons name="sparkles" size={11} color="#A87E34" />
-            <Text style={styles.eyebrow}>AUMVEDA BOTANICALS</Text>
-          </View>
-
-          <Text style={styles.title}>Your Cart</Text>
-        </View>
-
-        <View style={styles.countBadge}>
-          <Text style={styles.countBadgeText}>
-            {cartCount} {cartCount === 1 ? 'Item' : 'Items'}
-          </Text>
-        </View>
+      <View style={styles.pageHeader}>
+        <Pressable
+          onPress={handleBack}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
+          <Ionicons name="arrow-back" size={22} color="#25382C" />
+        </Pressable>
+        <Text style={styles.pageTitle}>
+          My Cart ({cartItems.length} {cartItems.length === 1 ? 'item' : 'items'})
+        </Text>
+        <Pressable
+          onPress={() => router.push('/wishlist')}
+          style={({ pressed }) => [
+            styles.wishlistButton,
+            pressed && styles.buttonPressed,
+          ]}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Open wishlist"
+        >
+          <Ionicons name="heart-outline" size={21} color="#214A34" />
+        </Pressable>
       </View>
 
-      {/* Free Delivery Banner */}
       <View style={styles.deliveryBanner}>
-        <Ionicons name="gift-outline" size={15} color="#0F442C" />
-        <Text style={styles.deliveryBannerText}>
-          ✨ Complimentary Express Delivery included with your order!
-        </Text>
+        <Ionicons name="location-outline" size={20} color="#214A34" />
+        <View style={styles.deliveryAddressCopy}>
+          <Text style={styles.deliveryBannerText}>
+            {addressLoading
+              ? 'Finding your delivery address...'
+              : addressError
+                ? 'Unable to load delivery address'
+                : deliveryAddress
+                ? `Deliver to ${[
+                    deliveryAddress.postal_code,
+                    deliveryAddress.city,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}`
+                  : token
+                    ? 'Add a delivery address'
+                    : 'Sign in to choose a delivery address'}
+          </Text>
+          {deliveryAddress ? (
+            <Text style={styles.deliveryAddressDetail} numberOfLines={1}>
+              {[
+                deliveryAddress.recipient_name,
+                deliveryAddress.address_line1,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+          ) : addressError ? (
+            <Text style={styles.deliveryAddressDetail} numberOfLines={1}>
+              {addressError}
+            </Text>
+          ) : null}
+        </View>
+        <Pressable
+          onPress={handleOpenAddress}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Change delivery address"
+        >
+          <Ionicons name="chevron-forward" size={19} color="#65756A" />
+        </Pressable>
       </View>
 
       {cartError ? (
@@ -390,7 +589,10 @@ export default function CartScreen() {
           >
             {cartError}
           </Text>
-          <Pressable onPress={reloadCart} accessibilityRole="button">
+          <Pressable
+            onPress={() => reloadCart()}
+            accessibilityRole="button"
+          >
             <Text style={{ color: '#0F442C', marginTop: 6, fontWeight: '700' }}>
               Retry
             </Text>
@@ -405,9 +607,96 @@ export default function CartScreen() {
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor="#0F442C"
+            colors={['#0F442C']}
+          />
+        }
       >
+        {cartItems.length > 0 ? (
+          <View style={styles.bulkActions}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.bulkActionButton,
+                pressed && styles.buttonPressed,
+              ]}
+              onPress={() =>
+                setSelectedItemKeys(
+                  allItemsSelected
+                    ? []
+                    : cartItems.map((item) => String(item.itemKey))
+                )
+              }
+              disabled={bulkAction}
+              accessibilityRole="button"
+              accessibilityLabel={
+                allItemsSelected ? 'Deselect all items' : 'Select all items'
+              }
+            >
+              <Ionicons
+                name={allItemsSelected ? 'checkbox' : 'square-outline'}
+                size={17}
+                color="#214A34"
+              />
+              <Text style={styles.bulkActionText}>Select all</Text>
+            </Pressable>
+            <View style={styles.bulkActionDivider} />
+            <Pressable
+              style={({ pressed }) => [
+                styles.bulkActionButton,
+                pressed && styles.buttonPressed,
+              ]}
+              onPress={() => void handleMoveSelectedToWishlist()}
+              disabled={selectedCartItems.length === 0 || bulkAction}
+              accessibilityRole="button"
+            >
+              <Ionicons name="heart-outline" size={16} color="#214A34" />
+              <Text style={styles.bulkActionText}>Move to Wishlist</Text>
+            </Pressable>
+            <View style={styles.bulkActionDivider} />
+            <Pressable
+              style={({ pressed }) => [
+                styles.bulkActionButton,
+                pressed && styles.buttonPressed,
+              ]}
+              onPress={handleRemoveSelected}
+              disabled={selectedCartItems.length === 0 || bulkAction}
+              accessibilityRole="button"
+            >
+              <Ionicons name="trash-outline" size={15} color="#875247" />
+              <Text style={styles.removeSelectedText}>Remove</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
         {cartItems.map((item) => (
           <View key={item.itemKey} style={styles.cartItem}>
+            <Pressable
+              style={styles.selectionButton}
+              onPress={() => toggleItemSelection(item.itemKey)}
+              accessibilityRole="checkbox"
+              accessibilityState={{
+                checked: selectedItemKeys.includes(String(item.itemKey)),
+              }}
+              accessibilityLabel={`Select ${item.name}`}
+            >
+              <Ionicons
+                name={
+                  selectedItemKeys.includes(String(item.itemKey))
+                    ? 'checkbox'
+                    : 'square-outline'
+                }
+                size={21}
+                color={
+                  selectedItemKeys.includes(String(item.itemKey))
+                    ? '#214A34'
+                    : '#A8ACA7'
+                }
+              />
+            </Pressable>
             {/* Image */}
             <Pressable
               style={styles.imageContainer}
@@ -438,19 +727,9 @@ export default function CartScreen() {
                   </Text>
                 </Pressable>
 
-                {/* Remove */}
-                <Pressable
-                  onPress={() => handleRemovePress(item)}
-                  hitSlop={10}
-                  style={({ pressed }) => [
-                    styles.removeButton,
-                    pressed && styles.buttonPressed,
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Remove item"
-                >
-                  <Ionicons name="trash-outline" size={17} color="#948E84" />
-                </Pressable>
+                <Text style={styles.unitPrice}>
+                  ₹{Number(item.price || 0).toLocaleString('en-IN')}
+                </Text>
               </View>
 
               {(item.description || productDescriptions[item.itemKey]) ? (
@@ -504,100 +783,72 @@ export default function CartScreen() {
         {/* -------------------------------- */}
         {/* CART TOTALS AND CHECKOUT */}
         {/* -------------------------------- */}
-        <LinearGradient
-          colors={['#0C2B1D', '#061D13']}
-          style={styles.summary}
-        >
-          <View style={styles.summaryHeaderRow}>
-            <Ionicons name="sparkles" size={12} color="#D4AF37" />
-            <Text style={styles.summaryEyebrow}>ORDER SUMMARY</Text>
-          </View>
-
-          <CouponApplication
-            placement="cart"
-            subtotal={subtotal}
-            coupon={cartCoupon}
-            onChange={setAppliedCoupon}
-            contextKey={couponContextKey}
-          />
-
+        <View style={styles.summary}>
+          <Text style={styles.summaryTitle}>Price Details</Text>
           <View style={styles.summaryDetails}>
             <View style={styles.summaryDetailRow}>
-              <Text style={styles.summaryLabel}>Total Items</Text>
-              <Text style={styles.summaryValue}>{cartCount}</Text>
+              <Text style={styles.summaryLabel}>Items selected</Text>
+              <Text style={styles.summaryValue}>
+                {selectedCartItems.length}
+              </Text>
             </View>
 
             <View style={styles.summaryDetailRow}>
               <Text style={styles.summaryLabel}>Subtotal</Text>
               <Text style={styles.summaryValue}>
-                ₹{Number(subtotal || 0).toLocaleString('en-IN')}
+                ₹{selectedSubtotal.toLocaleString('en-IN')}
               </Text>
             </View>
 
-            {couponDiscount > 0 ? (
-              <View style={styles.summaryDetailRow}>
-                <Text style={styles.summaryLabel}>Coupon discount</Text>
-                <Text style={styles.couponDiscount}>
-                  -₹{couponDiscount.toLocaleString('en-IN')}
-                </Text>
-              </View>
-            ) : null}
-
             <View style={styles.summaryDetailRow}>
-              <Text style={styles.summaryLabel}>Standard Delivery</Text>
-              <View style={styles.freeBadge}>
-                <Text style={styles.freeBadgeText}>FREE</Text>
-              </View>
+              <Text style={styles.summaryLabel}>Delivery</Text>
+              <Text style={styles.freeDeliveryText}>FREE</Text>
             </View>
           </View>
 
           <View style={styles.summaryDivider} />
 
           <View style={styles.summaryTotalRow}>
-            <Text style={styles.totalLabel}>Estimated Total</Text>
+            <Text style={styles.totalLabel}>Total amount</Text>
             <Text style={styles.summaryPrice}>
-              ₹{cartTotal.toLocaleString('en-IN')}
+              ₹{selectedSubtotal.toLocaleString('en-IN')}
             </Text>
           </View>
 
-          {/* Checkout Button */}
           <Pressable
             style={({ pressed }) => [
-              styles.checkoutButtonWrapper,
-              pressed && styles.buttonPressed,
+              styles.checkoutButton,
+              selectedCartItems.length === 0 && styles.checkoutButtonDisabled,
+              pressed &&
+                selectedCartItems.length > 0 &&
+                styles.buttonPressed,
             ]}
-            onPress={() => router.push('/checkout')}
+            onPress={handleCheckout}
+            disabled={selectedCartItems.length === 0}
             accessibilityRole="button"
-            accessibilityLabel="Proceed to Checkout"
+            accessibilityLabel="Proceed to checkout with selected items"
           >
-            <LinearGradient
-              colors={['#F5D68E', '#DCA84E', '#B88226']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.checkoutButton}
-            >
-              <Text style={styles.checkoutText}>Proceed to Checkout</Text>
-              <Ionicons name="arrow-forward" size={18} color="#082618" />
-            </LinearGradient>
+            <Text style={styles.checkoutText}>Proceed to Checkout</Text>
+            <Ionicons name="arrow-forward" size={18} color="#25382C" />
           </Pressable>
 
-          {/* Trust Badges */}
           <View style={styles.trustRow}>
             <View style={styles.trustBadge}>
-              <Ionicons name="shield-checkmark" size={14} color="#D4AF37" />
+              <Ionicons name="shield-checkmark" size={16} color="#42654E" />
               <Text style={styles.trustText}>Secure Checkout</Text>
             </View>
 
             <View style={styles.trustBadge}>
-              <Ionicons name="leaf" size={14} color="#D4AF37" />
-              <Text style={styles.trustText}>100% Authentic</Text>
+              <Ionicons name="leaf" size={16} color="#42654E" />
+              <Text style={styles.trustText}>Authentic</Text>
+            </View>
+
+            <View style={styles.trustBadge}>
+              <Ionicons name="refresh" size={16} color="#42654E" />
+              <Text style={styles.trustText}>Easy Returns</Text>
             </View>
           </View>
-
-          <Text style={styles.summaryFootnote}>
-            Taxes, delivery address and payment methods will be finalized during checkout.
-          </Text>
-        </LinearGradient>
+        </View>
 
         <View style={styles.bottomSpace} />
       </ScrollView>
@@ -616,82 +867,110 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.97 }],
   },
 
-  // --------------------------------
-  // HEADER
-  // --------------------------------
-  header: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 10,
+  pageHeader: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 6,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 12,
   },
 
-  headerLeft: {
+  backButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  pageTitle: {
     flex: 1,
+    fontSize: 20,
+    fontFamily: 'InterSemiBold',
+    fontWeight: '700',
+    color: '#25382C',
   },
 
-  eyebrowRow: {
-    flexDirection: 'row',
+  wishlistButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
-    gap: 5,
-    marginBottom: 4,
-  },
-
-  eyebrow: {
-    fontSize: 10,
-    fontFamily: 'InterSemiBold',
-    fontWeight: '700',
-    letterSpacing: 1.2,
-    color: '#A87E34',
-  },
-
-  title: {
-    fontSize: 27,
-    lineHeight: 32,
-    fontFamily: 'PlayfairSemiBold',
-    fontWeight: '700',
-    color: '#112D20',
-    letterSpacing: 0.2,
-  },
-
-  countBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 14,
-    backgroundColor: 'rgba(15, 63, 42, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(15, 63, 42, 0.14)',
-  },
-
-  countBadgeText: {
-    fontSize: 12,
-    fontFamily: 'InterSemiBold',
-    fontWeight: '700',
-    color: '#0F3F2A',
+    justifyContent: 'center',
   },
 
   deliveryBanner: {
-    marginHorizontal: 18,
-    marginBottom: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: 'rgba(15, 63, 42, 0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(15, 63, 42, 0.1)',
+    minHeight: 58,
+    marginHorizontal: 16,
+    marginBottom: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
+  },
+
+  deliveryAddressCopy: {
+    flex: 1,
   },
 
   deliveryBannerText: {
+    fontSize: 13,
+    fontFamily: 'InterSemiBold',
+    fontWeight: '700',
+    color: '#2D3C31',
+  },
+
+  deliveryAddressDetail: {
+    marginTop: 3,
+    fontSize: 11,
+    fontFamily: 'InterRegular',
+    color: '#778078',
+  },
+
+  bulkActions: {
+    minHeight: 43,
+    marginBottom: 8,
+    paddingHorizontal: 8,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+  },
+
+  bulkActionButton: {
     flex: 1,
-    fontSize: 11.5,
+    height: 42,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+
+  bulkActionDivider: {
+    width: 1,
+    height: 20,
+    backgroundColor: '#E8E8E3',
+  },
+
+  bulkActionText: {
+    fontSize: 11,
     fontFamily: 'InterMedium',
     fontWeight: '600',
-    color: '#0F3F2A',
+    color: '#34483A',
+  },
+
+  removeSelectedText: {
+    fontSize: 11,
+    fontFamily: 'InterMedium',
+    fontWeight: '600',
+    color: '#875247',
   },
 
   // --------------------------------
@@ -702,7 +981,7 @@ const styles = StyleSheet.create({
   },
 
   scrollContent: {
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
     paddingBottom: 24,
   },
 
@@ -712,23 +991,23 @@ const styles = StyleSheet.create({
   cartItem: {
     flexDirection: 'row',
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#ECE7DC',
-    padding: 12,
-    marginBottom: 12,
-    shadowColor: '#172C1E',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 8,
+    alignItems: 'center',
+  },
+
+  selectionButton: {
+    width: 28,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
   },
 
   imageContainer: {
-    width: 94,
-    height: 104,
-    borderRadius: 14,
-    backgroundColor: '#FAF7F2',
+    width: 78,
+    height: 88,
+    borderRadius: 8,
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
     borderColor: '#EFECE4',
     overflow: 'hidden',
@@ -748,8 +1027,9 @@ const styles = StyleSheet.create({
 
   details: {
     flex: 1,
-    marginLeft: 12,
+    marginLeft: 10,
     justifyContent: 'space-between',
+    minHeight: 88,
   },
 
   topRow: {
@@ -764,8 +1044,8 @@ const styles = StyleSheet.create({
   },
 
   productName: {
-    fontSize: 14.5,
-    lineHeight: 19,
+    fontSize: 13,
+    lineHeight: 18,
     fontFamily: 'InterSemiBold',
     fontWeight: '700',
     color: '#152E22',
@@ -773,6 +1053,12 @@ const styles = StyleSheet.create({
 
   removeButton: {
     padding: 3,
+  },
+
+  unitPrice: {
+    fontSize: 11,
+    fontFamily: 'InterMedium',
+    color: '#7A817B',
   },
 
   description: {
@@ -801,15 +1087,15 @@ const styles = StyleSheet.create({
   },
 
   bottomRow: {
-    marginTop: 10,
+    marginTop: 6,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
 
   quantityContainer: {
-    height: 32,
-    borderRadius: 16,
+    height: 29,
+    borderRadius: 6,
     borderWidth: 1,
     borderColor: '#E5DFD2',
     backgroundColor: '#F4F0E8',
@@ -818,8 +1104,8 @@ const styles = StyleSheet.create({
   },
 
   quantityButton: {
-    width: 30,
-    height: 30,
+    width: 28,
+    height: 28,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -834,7 +1120,7 @@ const styles = StyleSheet.create({
   },
 
   itemTotal: {
-    fontSize: 16,
+    fontSize: 14,
     fontFamily: 'InterSemiBold',
     fontWeight: '800',
     color: '#0F3F2A',
@@ -848,35 +1134,24 @@ const styles = StyleSheet.create({
   // SUMMARY
   // --------------------------------
   summary: {
-    marginTop: 8,
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 22,
-    borderRadius: 22,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 5,
+    marginTop: 4,
+    paddingHorizontal: 15,
+    paddingTop: 16,
+    paddingBottom: 14,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
   },
 
-  summaryHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-
-  summaryEyebrow: {
-    fontSize: 10,
+  summaryTitle: {
+    fontSize: 15,
     fontFamily: 'InterSemiBold',
-    fontWeight: '800',
-    letterSpacing: 1.6,
-    color: '#D4AF37',
+    fontWeight: '700',
+    color: '#283A2E',
   },
 
   summaryDetails: {
-    marginTop: 16,
-    gap: 12,
+    marginTop: 13,
+    gap: 10,
   },
 
   summaryDetailRow: {
@@ -886,130 +1161,97 @@ const styles = StyleSheet.create({
   },
 
   summaryLabel: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: 'InterRegular',
-    color: '#D1DDD6',
+    color: '#737A74',
   },
 
   summaryValue: {
-    fontSize: 13.5,
+    fontSize: 12,
     fontFamily: 'InterSemiBold',
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: '#3D473F',
   },
 
-  couponDiscount: {
-    fontSize: 13,
+  freeDeliveryText: {
+    fontSize: 11,
     fontFamily: 'InterSemiBold',
     fontWeight: '700',
-    color: '#9BE3B3',
-  },
-
-  freeBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: 'rgba(212, 175, 55, 0.2)',
-    borderWidth: 1,
-    borderColor: '#D4AF37',
-  },
-
-  freeBadgeText: {
-    fontSize: 10.5,
-    fontFamily: 'InterSemiBold',
-    fontWeight: '800',
-    color: '#F5D68E',
-    letterSpacing: 0.5,
+    color: '#4C7757',
   },
 
   summaryDivider: {
     height: 1,
-    marginTop: 16,
-    backgroundColor: 'rgba(212, 175, 55, 0.2)',
+    marginTop: 12,
+    backgroundColor: '#E8E9E5',
   },
 
   summaryTotalRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 16,
+    marginTop: 12,
   },
 
   totalLabel: {
-    fontSize: 14.5,
-    fontFamily: 'InterMedium',
-    fontWeight: '600',
-    color: '#E0EDE6',
+    fontSize: 14,
+    fontFamily: 'InterSemiBold',
+    fontWeight: '700',
+    color: '#26392C',
   },
 
   summaryPrice: {
-    fontSize: 24,
-    fontFamily: 'PlayfairSemiBold',
+    fontSize: 18,
+    fontFamily: 'InterSemiBold',
     fontWeight: '800',
-    color: '#FFFFFF',
-  },
-
-  checkoutButtonWrapper: {
-    marginTop: 20,
-    borderRadius: 25,
-    elevation: 4,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
-    shadowRadius: 5,
+    color: '#26392C',
   },
 
   checkoutButton: {
-    height: 50,
-    borderRadius: 25,
+    height: 48,
+    marginTop: 15,
+    borderRadius: 8,
+    backgroundColor: '#E4C45F',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 7,
+  },
+
+  checkoutButtonDisabled: {
+    opacity: 0.5,
   },
 
   checkoutText: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: 'InterSemiBold',
-    fontWeight: '800',
-    color: '#082618',
-    letterSpacing: 0.2,
+    fontWeight: '700',
+    color: '#25382C',
   },
 
   trustRow: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 18,
+    gap: 6,
+    marginTop: 13,
   },
 
   trustBadge: {
     flex: 1,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    flexDirection: 'row',
+    minHeight: 40,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
+    flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.35)',
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    gap: 3,
+    borderRadius: 7,
+    backgroundColor: '#F7F7F3',
   },
 
   trustText: {
-    fontSize: 10.5,
-    fontFamily: 'InterMedium',
-    fontWeight: '600',
-    color: '#E2EBE5',
-  },
-
-  summaryFootnote: {
-    marginTop: 14,
-    fontSize: 10,
+    fontSize: 9,
     fontFamily: 'InterRegular',
-    lineHeight: 14,
-    color: '#9EAEA5',
-    textAlign: 'center',
+    color: '#68736B',
   },
 
   // --------------------------------

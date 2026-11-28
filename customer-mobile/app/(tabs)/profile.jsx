@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Alert,
   Image,
   ImageBackground,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -22,7 +23,17 @@ import { colors } from '../../src/theme/colors';
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
-  const { user, logout, loading } = useAuth();
+  const { user, logout, loading, restoreSession } = useAuth();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await restoreSession();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const handleLogout = () => {
     Alert.alert(
@@ -74,7 +85,14 @@ export default function ProfileScreen() {
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
-          bounces={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor="#123D2B"
+              colors={['#123D2B']}
+            />
+          }
         >
           {/* BOTANICAL HERO BANNER */}
           <ImageBackground
@@ -337,7 +355,14 @@ export default function ProfileScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        bounces={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor="#123D2B"
+            colors={['#123D2B']}
+          />
+        }
       >
         {/* BOTANICAL LUXURY HERO HEADER */}
         <ImageBackground
@@ -1332,6 +1357,8 @@ const styles = StyleSheet.create({
   logoutButton: {
     height: 52,
     marginTop: 22,
+    marginLeft: 16,
+    marginRight: 16,
     borderRadius: 18,
     borderWidth: 1,
     borderColor: '#F1C5C2',

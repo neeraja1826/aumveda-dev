@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Package } from 'lucide-react';
+import {
+  CheckCircle2,
+  Clock3,
+  Package,
+  PackageCheck,
+  Truck,
+} from 'lucide-react';
 import {
   getResource,
   updateResourceStatus,
@@ -8,11 +14,13 @@ import {
   downloadOrderInvoice,
 } from '../services/adminService.js';
 import { AyurvedicHeroBanner } from '../components/AyurvedicDoodles.jsx';
+import AdminTableWrapper from '../components/AdminTableWrapper.jsx';
 
 const statuses = [
   'placed',
   'processing',
   'shipped',
+  'out_for_delivery',
   'delivered',
   'cancelled',
   'returned',
@@ -28,6 +36,12 @@ function getOrderVendorNames(orderItems) {
         .filter(Boolean)
     ),
   ];
+}
+
+function formatOrderStatus(value) {
+  return value
+    .replaceAll('_', ' ')
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 export default function Orders() {
@@ -248,79 +262,79 @@ export default function Orders() {
         </button>
       </AyurvedicHeroBanner>
 
-      <div className="module-card">
-        <div className="order-summary-grid">
-          <div className="order-summary-card" data-order-status="pending">
-            <span>Pending</span>
-            <strong>{orderStatusSummary.pending}</strong>
-          </div>
-
-          <div className="order-summary-card" data-order-status="processing">
-            <span>Processing</span>
-            <strong>{orderStatusSummary.processing}</strong>
-          </div>
-
-          <div className="order-summary-card" data-order-status="shipped">
-            <span>Shipped</span>
-            <strong>{orderStatusSummary.shipped}</strong>
-          </div>
-
-          <div className="order-summary-card" data-order-status="delivered">
-            <span>Delivered</span>
-            <strong>{orderStatusSummary.delivered}</strong>
-          </div>
+      <div className="order-summary-grid">
+        <div className="order-summary-card" data-order-status="pending">
+          <span className="order-summary-icon"><Clock3 size={19} /></span>
+          <div><span>Pending</span><strong>{orderStatusSummary.pending}</strong></div>
         </div>
 
-        <div className="module-toolbar">
-          <span className="orders-count">
-            {loading ? 'Loading orders…' : `${total} orders`}
-          </span>
-
-          <input
-            type="search"
-            className="orders-search"
-            value={search}
-            placeholder="Search order number..."
-            aria-label="Search orders"
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setOffset(0);
-            }}
-          />
-
-          <select
-            className="orders-status-filter"
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value);
-              setOffset(0);
-            }}
-            aria-label="Filter orders by status"
-          >
-            <option value="">All statuses</option>
-
-            {statuses.map((value) => (
-              <option key={value} value={value}>
-                {value.charAt(0).toUpperCase() + value.slice(1)}
-              </option>
-            ))}
-          </select>
-
-          <select
-            className="orders-payment-filter"
-            value={paymentMethod}
-            onChange={(event) => {
-              setPaymentMethod(event.target.value);
-              setOffset(0);
-            }}
-            aria-label="Filter orders by payment method"
-          >
-            <option value="">All payment methods</option>
-            <option value="cod">Cash on delivery</option>
-            <option value="online">Online</option>
-          </select>
+        <div className="order-summary-card" data-order-status="processing">
+          <span className="order-summary-icon"><PackageCheck size={19} /></span>
+          <div><span>Processing</span><strong>{orderStatusSummary.processing}</strong></div>
         </div>
 
+        <div className="order-summary-card" data-order-status="shipped">
+          <span className="order-summary-icon"><Truck size={19} /></span>
+          <div><span>Shipped</span><strong>{orderStatusSummary.shipped}</strong></div>
+        </div>
+
+        <div className="order-summary-card" data-order-status="delivered">
+          <span className="order-summary-icon"><CheckCircle2 size={19} /></span>
+          <div><span>Delivered</span><strong>{orderStatusSummary.delivered}</strong></div>
+        </div>
+      </div>
+
+      <div className="module-toolbar">
+        <span className="orders-count">
+          {loading ? 'Loading orders…' : `${total} orders`}
+        </span>
+
+        <input
+          type="search"
+          className="orders-search"
+          value={search}
+          placeholder="Search order number..."
+          aria-label="Search orders"
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setOffset(0);
+          }}
+        />
+
+        <select
+          className="orders-status-filter"
+          value={status}
+          onChange={(event) => {
+            setStatus(event.target.value);
+            setOffset(0);
+          }}
+          aria-label="Filter orders by status"
+        >
+          <option value="">All statuses</option>
+
+          {statuses.map((value) => (
+            <option key={value} value={value}>
+              {formatOrderStatus(value)}
+            </option>
+          ))}
+        </select>
+
+        <select
+          className="orders-payment-filter"
+          value={paymentMethod}
+          onChange={(event) => {
+            setPaymentMethod(event.target.value);
+            setOffset(0);
+          }}
+          aria-label="Filter orders by payment method"
+        >
+          <option value="">All payment methods</option>
+          <option value="cod">Cash on delivery</option>
+          <option value="online">Online</option>
+        </select>
+      </div>
+
+      <div className="module-card orders-table-card">
         {error && (
           <div className="error-state" role="alert">
             {error}
@@ -371,7 +385,7 @@ export default function Orders() {
             </p>
           </div>
         ) : (
-          <div className="table-scroll">
+          <AdminTableWrapper className="table-scroll">
             <table className="data-table">
               <thead>
                 <tr>
@@ -392,7 +406,7 @@ export default function Orders() {
 
                   return (
                   <tr key={item.id}>
-                    <td>
+                    <td className="admin-name-cell">
                       <div className="order-products-cell">
                         {(item.order_items || [])
                           .slice(0, 2)
@@ -413,7 +427,10 @@ export default function Orders() {
                                   <Package size={16} aria-hidden="true" />
                                 </span>
                               )}
-                              <span className="order-product-name">
+                              <span
+                                className="order-product-name"
+                                title={orderItem.product_name || 'Product'}
+                              >
                                 {orderItem.product_name || 'Product'}
                               </span>
                               <span className="order-product-quantity">
@@ -434,7 +451,7 @@ export default function Orders() {
                       </div>
                     </td>
 
-                    <td>
+                    <td className="admin-id-cell">
                       <button
                         type="button"
                         className="order-number-button"
@@ -448,7 +465,7 @@ export default function Orders() {
                       </button>
                     </td>
 
-                    <td>
+                    <td className="admin-name-cell">
                       <div
                         className="order-vendors-cell"
                         title={vendorNames.join(', ')}
@@ -470,7 +487,7 @@ export default function Orders() {
                       </div>
                     </td>
 
-                    <td>
+                    <td className="admin-name-cell">
                       <span
                         className="order-customer-name"
                         title={
@@ -485,7 +502,7 @@ export default function Orders() {
                       </span>
                     </td>
 
-                    <td className="order-total-cell">
+                    <td className="order-total-cell admin-number-cell">
                       {item.total_amount == null
                         ? '—'
                         : `₹${Number(
@@ -493,7 +510,7 @@ export default function Orders() {
                           ).toLocaleString('en-IN')}`}
                     </td>
 
-                    <td>
+                    <td className="admin-status-cell">
                       <span
                         className={`payment-status-badge ${
                           item.payment_status === 'paid'
@@ -542,7 +559,7 @@ export default function Orders() {
                         : '—'}
                     </td>
 
-                    <td>
+                    <td className="admin-status-cell">
                       <select
                         className={`order-status-select order-status-${item.status || 'placed'}`}
                         value={item.status || 'pending'}
@@ -562,8 +579,7 @@ export default function Orders() {
                             key={value}
                             value={value}
                           >
-                            {value.charAt(0).toUpperCase() +
-                              value.slice(1)}
+                            {formatOrderStatus(value)}
                           </option>
                         ))}
                       </select>
@@ -574,7 +590,7 @@ export default function Orders() {
                 })}
               </tbody>
             </table>
-          </div>
+          </AdminTableWrapper>
         )}
 
         <div className="orders-pagination">
@@ -988,71 +1004,49 @@ export default function Orders() {
         .orders-page .order-summary-grid {
           display: grid;
           grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 16px;
-          margin: 16px 18px 24px;
+          gap: 12px;
+          margin: 0;
         }
 
         .orders-page .order-summary-card {
           position: relative;
           display: flex;
-          min-height: 88px;
-          flex-direction: column;
-          justify-content: space-between;
-          padding: 18px;
+          min-height: 58px;
+          flex-direction: row;
+          align-items: center;
+          justify-content: flex-start;
+          gap: 10px;
+          padding: 9px 12px;
           overflow: hidden;
-          background: linear-gradient(145deg, #fff 0%, #f8fbf7 100%);
-          border: 1px solid #E7EAE2;
-          border-radius: 16px;
-          box-shadow: 0 5px 16px -10px rgba(18, 61, 43, 0.3);
+          background: #ffffff;
+          border: 1px solid #e3e9e0;
+          border-radius: 12px;
+          box-shadow: 0 2px 8px rgba(20, 63, 44, 0.025);
         }
 
         .orders-page .order-summary-card span {
           display: block;
-          color: #627268;
-          font-size: 13px;
+          color: #788a7c;
+          font-size: 12px;
           font-weight: 600;
         }
 
         .orders-page .order-summary-card strong {
-          color: var(--brand-primary);
-          font-size: 26px;
+          color: #1c4935;
+          font-family: Georgia, "Times New Roman", serif;
+          font-size: 21px;
+          font-weight: 600;
           line-height: 1;
-        }
-
-        .orders-page .order-summary-card::after {
-          position: absolute;
-          top: 0;
-          right: 0;
-          width: 4px;
-          height: 100%;
-          background: #8bad81;
-          content: '';
-        }
-
-        .orders-page .order-summary-card[data-order-status="pending"]::after {
-          background: #d7a24a;
-        }
-
-        .orders-page .order-summary-card[data-order-status="processing"]::after {
-          background: #8199c4;
-        }
-
-        .orders-page .order-summary-card[data-order-status="shipped"]::after {
-          background: #65a69a;
-        }
-
-        .orders-page .order-summary-card[data-order-status="delivered"]::after {
-          background: #6ea778;
         }
 
         .orders-page .module-toolbar {
           display: grid;
-          grid-template-columns: minmax(100px, 0.55fr) minmax(220px, 1.4fr) minmax(160px, 0.8fr) minmax(190px, 0.95fr);
+          grid-template-columns: auto minmax(180px, 1fr) minmax(140px, 0.75fr) minmax(170px, 0.9fr);
           justify-content: stretch;
           align-items: center;
-          gap: 12px;
-          padding: 14px 18px;
-          background: linear-gradient(180deg, #fff 0%, #fbfcfa 100%);
+          gap: 9px;
+          padding: 0;
+          background: transparent;
         }
 
         .orders-page .module-toolbar > span {
@@ -1064,7 +1058,7 @@ export default function Orders() {
         .orders-page .orders-count {
           display: inline-flex;
           align-items: center;
-          min-height: 40px;
+          min-height: 36px;
           white-space: nowrap;
         }
 
@@ -1072,10 +1066,10 @@ export default function Orders() {
         .orders-page .module-toolbar select {
           width: 100%;
           min-width: 0;
-          min-height: 42px;
+          min-height: 36px;
           background-color: #fff;
           border-color: #E5EBE4;
-          border-radius: 11px;
+          border-radius: 9px;
           box-shadow: 0 2px 6px rgba(18, 61, 43, 0.03);
         }
 
@@ -1091,7 +1085,7 @@ export default function Orders() {
 
         .orders-page .data-table {
           width: 100%;
-          min-width: 1280px;
+          min-width: 900px;
           table-layout: fixed;
           border-collapse: separate;
           border-spacing: 0;
@@ -1099,7 +1093,7 @@ export default function Orders() {
 
         .orders-page .data-table th,
         .orders-page .data-table td {
-          padding: 12px;
+          padding: 8px 9px;
           vertical-align: middle;
           overflow-wrap: normal;
         }
@@ -1229,14 +1223,14 @@ export default function Orders() {
         }
 
         .orders-page .data-table tbody tr:hover {
-          background: linear-gradient(90deg, #f5faf4 0%, #fff 100%);
+          background: #f9fcf8;
         }
 
         .orders-page .order-products-cell {
           display: flex;
           flex-direction: column;
-          gap: 7px;
-          min-width: 190px;
+          gap: 4px;
+          min-width: 140px;
           max-width: 280px;
         }
 
@@ -1251,9 +1245,9 @@ export default function Orders() {
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          width: 34px;
-          height: 34px;
-          flex: 0 0 34px;
+          width: 28px;
+          height: 28px;
+          flex: 0 0 28px;
           border: 1px solid #E7EAE2;
           border-radius: 7px;
           object-fit: cover;
@@ -1466,9 +1460,9 @@ export default function Orders() {
           padding-top: 14px;
           border-top: 1px solid #EDF3EC;
           color: var(--brand-primary);
-          font-family: 'Playfair Display', Georgia, serif;
+          font-family: Georgia, "Times New Roman", serif;
           font-size: 20px;
-          font-weight: 700;
+          font-weight: 600;
         }
 
         .order-modal-error {
@@ -1491,13 +1485,13 @@ export default function Orders() {
         @media (max-width: 768px) {
           .orders-page .order-summary-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 10px;
-            margin: 12px 12px 18px;
+            gap: 8px;
+            margin: 0;
           }
 
           .orders-page .order-summary-card {
-            min-height: 80px;
-            padding: 14px 16px;
+            min-height: 58px;
+            padding: 9px 10px;
           }
 
           .orders-page .module-toolbar {

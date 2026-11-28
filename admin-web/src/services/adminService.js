@@ -22,8 +22,14 @@ function dispatchAdminNotificationsUpdated() {
   }
 }
 
-export const getDashboardSummary = () =>
-  apiRequest('/admin/dashboard/summary');
+export const getDashboardSummary = (params = {}) => {
+  const query = new URLSearchParams(params);
+  const queryString = query.toString();
+
+  return apiRequest(
+    `/admin/dashboard/summary${queryString ? `?${queryString}` : ''}`
+  );
+};
 
 export const getSiteSettings = () =>
   apiRequest('/admin/settings');
@@ -182,18 +188,25 @@ export const updateProduct = (productId, product) =>
   );
 export const updateProductApproval = (
   productId,
-  approvalStatus
-) =>
-  apiRequest(
+  approvalStatus,
+  rejectionReason
+) => {
+  const query = new URLSearchParams({
+    approval_status: approvalStatus,
+  });
+  if (rejectionReason) {
+    query.set('rejection_reason', rejectionReason);
+  }
+
+  return apiRequest(
     `/admin/products/${encodeURIComponent(
       productId
-    )}/approval?approval_status=${encodeURIComponent(
-      approvalStatus
-    )}`,
+    )}/approval?${query.toString()}`,
     {
       method: 'PATCH',
     }
   );
+};
 
 export const reviewProductRevision = (
   productId,
@@ -205,6 +218,24 @@ export const reviewProductRevision = (
       productId
     )}/revision/${encodeURIComponent(
       revisionId
+    )}/approval?approval_status=${encodeURIComponent(
+      approvalStatus
+    )}`,
+    {
+      method: 'PATCH',
+    }
+  );
+
+export const reviewProductDeletionRequest = (
+  productId,
+  requestId,
+  approvalStatus
+) =>
+  apiRequest(
+    `/admin/products/${encodeURIComponent(
+      productId
+    )}/deletion-request/${encodeURIComponent(
+      requestId
     )}/approval?approval_status=${encodeURIComponent(
       approvalStatus
     )}`,
@@ -451,7 +482,7 @@ export const downloadOrderInvoice = async (orderId) => {
     try {
       const errorData = await response.json();
       message = errorData.detail || message;
-    } catch (_) {
+    } catch {
       // Response was not JSON.
     }
 

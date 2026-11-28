@@ -27,6 +27,25 @@ VendorStatus = Literal[
 logger = logging.getLogger(__name__)
 
 
+def _product_approval_status(product: dict) -> str:
+    approval_status = str(
+        product.get("approval_status") or ""
+    ).strip().lower()
+    if approval_status:
+        return approval_status
+
+    product_status = str(
+        product.get("status") or ""
+    ).strip().lower()
+    if product_status == "active":
+        return "approved"
+    if product_status == "rejected":
+        return "rejected"
+    if product_status in {"draft", "pending"}:
+        return "pending"
+    return product_status
+
+
 # ============================================================
 # CREATE VENDOR REQUEST
 # ============================================================
@@ -926,6 +945,10 @@ def get_vendor(
                 products_result.data
                 or []
             )
+            for product in products:
+                product["approval_status"] = (
+                    _product_approval_status(product)
+                )
 
         except Exception:
 
@@ -1375,12 +1398,7 @@ def get_vendor(
         pending_products = sum(
             1
             for product in products
-            if (
-                str(product.get("approval_status") or "").lower()
-                == "pending"
-                or str(product.get("status") or "").lower()
-                == "pending"
-            )
+            if _product_approval_status(product) == "pending"
         )
 
         delivered_order_items = [
@@ -1859,6 +1877,10 @@ def get_vendor_details(vendor_id: UUID):
         )
 
         products = products_result.data or []
+        for product in products:
+            product["approval_status"] = (
+                _product_approval_status(product)
+            )
 
         # ---------------------------------------------------------
         # 3. PRODUCT IMAGES / VARIANTS
@@ -2199,24 +2221,19 @@ def get_vendor_details(vendor_id: UUID):
         approved_products = sum(
             1
             for product in products
-            if str(product.get("approval_status", "")).lower() == "approved"
+            if _product_approval_status(product) == "approved"
         )
 
         pending_products = sum(
             1
             for product in products
-            if (
-                str(product.get("approval_status") or "").lower()
-                == "pending"
-                or str(product.get("status") or "").lower()
-                == "pending"
-            )
+            if _product_approval_status(product) == "pending"
         )
 
         rejected_products = sum(
             1
             for product in products
-            if str(product.get("approval_status", "")).lower() == "rejected"
+            if _product_approval_status(product) == "rejected"
         )
 
         # ---------------------------------------------------------

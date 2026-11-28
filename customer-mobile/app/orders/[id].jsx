@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -275,6 +276,8 @@ export default function OrderDetailsScreen() {
   const { token } = useAuth();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState('');
   const [error, setError] = useState('');
   const [retryKey, setRetryKey] = useState(0);
   const [returnRequests, setReturnRequests] = useState([]);
@@ -305,6 +308,55 @@ export default function OrderDetailsScreen() {
     `${token || ''}:${orderId || ''}:${reviewRetryKey}`;
   const [invoiceDownloading, setInvoiceDownloading] = useState(false);
   const [invoiceError, setInvoiceError] = useState('');
+
+  async function handleRefresh() {
+    if (!token || !orderId || refreshing) return;
+
+    setRefreshing(true);
+    setRefreshError('');
+    const [orderResult, reviewsResult, returnsResult] =
+      await Promise.allSettled([
+        getOrder(token, orderId),
+        getCustomerOrderReviews(token, orderId),
+        getOrderReturnRequests(token, orderId),
+      ]);
+
+    if (orderResult.status === 'fulfilled' && orderResult.value) {
+      setOrder(orderResult.value);
+      setError('');
+    } else {
+      setRefreshError(
+        orderResult.status === 'rejected'
+          ? orderResult.reason?.message || 'Unable to refresh order details.'
+          : 'Order details were not returned.'
+      );
+    }
+
+    if (reviewsResult.status === 'fulfilled') {
+      setReviewResultState({
+        key: reviewRequestKey,
+        reviews: reviewsResult.value,
+        error: '',
+      });
+    } else {
+      setReviewResultState({
+        key: reviewRequestKey,
+        reviews: null,
+        error:
+          reviewsResult.reason?.message ||
+          'Unable to load your order reviews.',
+      });
+    }
+
+    if (returnsResult.status === 'fulfilled') {
+      setReturnRequests(returnsResult.value);
+      setReturnError('');
+    } else {
+      setReturnError('Unable to load return details.');
+    }
+
+    setRefreshing(false);
+  }
 
   async function handlePickReviewImage() {
     if (reviewSubmittingItemId) return;
@@ -703,7 +755,18 @@ export default function OrderDetailsScreen() {
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor="#123D2B"
+              colors={['#123D2B']}
+            />
+          }
         >
+          {refreshError ? (
+            <Text style={styles.message}>{refreshError}</Text>
+          ) : null}
           {/* ============================================================
               CARD 1: PURCHASED BOTANICALS & ORDER ID / STATUS CARD
           ============================================================ */}

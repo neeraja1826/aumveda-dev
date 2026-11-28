@@ -269,7 +269,7 @@ export default function Settings() {
       {success && <div className="settings-success" role="status">{success}</div>}
 
       {loading ? (
-        <div className="empty-state">Loading site settings…</div>
+        <div className="loading-state">Loading site settings…</div>
       ) : (
         <>
           <div className="settings-grid">

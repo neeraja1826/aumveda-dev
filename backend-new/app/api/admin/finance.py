@@ -1678,11 +1678,27 @@ def get_vendor_payout_overview(
         key=lambda item: str(item.get("created_at") or ""),
         reverse=True,
     )
+    totals = {
+        field: float(sum(
+            (
+                _finance_decimal(item.get(field) or 0, field)
+                for item in payout_items
+            ),
+            Decimal("0.00"),
+        ))
+        for field in (
+            "gross_sales",
+            "admin_commission",
+            "return_adjustments",
+            "net_payout",
+        )
+    }
     return {
         "items": payout_items[offset:offset + limit],
         "total": len(payout_items),
         "limit": limit,
         "offset": offset,
+        "totals": totals,
     }
 
 
@@ -1868,6 +1884,7 @@ def get_vendor_payout_settlement_detail(
         )
         allocations = _get_payout_allocations()
         entries = _get_completed_finance_entries()
+        bill_lines = _get_vendor_bill_lines()
         vendors = _read_all_finance_rows(
             "vendors",
             "id,business_name,legal_name",
@@ -1924,12 +1941,23 @@ def get_vendor_payout_settlement_detail(
         for allocation in allocations
         if allocation.get("order_item_id")
     }
+    billed_sale_items = {
+        str(line.get("order_item_id"))
+        for line in bill_lines
+        if line.get("source_type") == "sale" and line.get("order_item_id")
+    }
+    is_unbilled_balance = settlement_id.startswith("due-")
 
     vendor_entries = []
     for entry in entries:
         if str(entry.get("vendor_id")) != vendor_id:
             continue
         order_item_id = str(entry.get("id") or "")
+        if is_unbilled_balance and (
+            order_item_id in allocations_by_item
+            or order_item_id in billed_sale_items
+        ):
+            continue
         allocation = allocations_by_item.get(order_item_id)
         allocated_amount = (
             _finance_decimal(allocation["amount"], "payout allocation")
@@ -1990,7 +2018,7 @@ def get_vendor_payout_settlement_detail(
         Decimal("0.00"),
     )
 
-    return {
+    result = {
         "settlement_id": settlement_id,
         "payout_id": (
             f"PAY-{str(selected_payout['id'])[:8].upper()}"
@@ -2017,6 +2045,40 @@ def get_vendor_payout_settlement_detail(
             "currency": "INR",
         },
     }
+    if is_unbilled_balance:
+        unbilled_dates = sorted(
+            str(entry.get("created_at") or "")[:10]
+            for entry in vendor_entries
+            if entry.get("created_at")
+        )
+        result.update({
+            "record_type": "unbilled",
+            "period_start": unbilled_dates[0] if unbilled_dates else None,
+            "period_end": unbilled_dates[-1] if unbilled_dates else None,
+            "created_at": date.today().isoformat(),
+            "gross_sales": float(sum(
+                (
+                    _finance_decimal(
+                        entry.get("total_price"),
+                        "order item total",
+                    )
+                    for entry in vendor_entries
+                ),
+                Decimal("0.00"),
+            )),
+            "admin_commission": float(sum(
+                (
+                    _finance_decimal(
+                        entry.get("admin_commission"),
+                        "admin commission",
+                    )
+                    for entry in vendor_entries
+                ),
+                Decimal("0.00"),
+            )),
+            "return_adjustments": 0.0,
+        })
+    return result
 
 
 @router.get("/vendor-payouts/eligibility/{vendor_id}")

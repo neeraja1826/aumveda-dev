@@ -3,6 +3,7 @@ import {
   FlatList,
   Image,
   Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   View,
@@ -23,6 +24,7 @@ export default function CategoriesPage() {
 
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
 
   // ============================================================
@@ -34,11 +36,12 @@ export default function CategoriesPage() {
   }, []);
 
 
-  const loadCategories = async () => {
+  const loadCategories = async (isRefresh = false) => {
 
     try {
 
-      setLoading(true);
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
 
       const response =
         await apiRequest('/home/categories');
@@ -63,7 +66,8 @@ export default function CategoriesPage() {
 
     } finally {
 
-      setLoading(false);
+      if (isRefresh) setRefreshing(false);
+      else setLoading(false);
 
     }
 
@@ -379,6 +383,14 @@ export default function CategoriesPage() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
         columnWrapperStyle={styles.columnWrapper}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => loadCategories(true)}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
       />
 
     </SafeAreaView>

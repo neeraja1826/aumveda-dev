@@ -186,16 +186,16 @@ export function CartProvider({ children }) {
     setCartItems(items);
   }, []);
 
-  const reloadCart = useCallback(async () => {
+  const reloadCart = useCallback(async ({ preserveItems = false } = {}) => {
     if (isAuthLoading) return;
 
     const requestId = ++loadRequestRef.current;
     const isCurrentRequest = () =>
       requestId === loadRequestRef.current;
 
-    setIsCartLoaded(false);
+    if (!preserveItems) setIsCartLoaded(false);
     setCartError('');
-    updateCartItems([]);
+    if (!preserveItems) updateCartItems([]);
 
     try {
       if (!isAuthenticated || !token) {

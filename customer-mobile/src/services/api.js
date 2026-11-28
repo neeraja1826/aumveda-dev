@@ -51,9 +51,12 @@ export async function apiRequest(endpoint, options = {}) {
   if (!response.ok) {
     const text = await response.text();
 
-    throw new Error(
+    const error = new Error(
       `API ${response.status}: ${text || response.statusText}`
     );
+    error.status = response.status;
+
+    throw error;
   }
 
   if (responseType === 'blob') {

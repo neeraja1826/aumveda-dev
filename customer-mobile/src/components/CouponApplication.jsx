@@ -33,6 +33,8 @@ export default function CouponApplication({
   quantity,
   contextKey,
   persist = true,
+  showHeading = true,
+  compact = false,
 }) {
   const [coupons, setCoupons] = useState([]);
   const [enteredCode, setEnteredCode] = useState(null);
@@ -168,18 +170,23 @@ export default function CouponApplication({
   }
 
   return (
-    <View style={styles.container}>
-      <View style={styles.heading}>
-        <Ionicons name="ticket-outline" size={19} color="#174C36" />
-        <View style={styles.headingCopy}>
-          <Text style={styles.title}>Apply a coupon</Text>
-          <Text style={styles.subtitle}>
-            Only coupons eligible for your order are shown.
-          </Text>
+    <View style={compact ? styles.compactContainer : styles.container}>
+      {showHeading ? (
+        <View style={styles.heading}>
+          <Ionicons name="ticket-outline" size={19} color="#174C36" />
+          <View style={styles.headingCopy}>
+            <Text style={styles.title}>Apply a coupon</Text>
+            <Text style={styles.subtitle}>
+              Only coupons eligible for your order are shown.
+            </Text>
+          </View>
         </View>
-      </View>
+      ) : null}
 
       <View style={styles.inputRow}>
+        <View style={styles.inputTicketIcon}>
+          <Ionicons name="ticket-outline" size={21} color="#174C36" />
+        </View>
         <TextInput
           value={code}
           onChangeText={setEnteredCode}
@@ -229,14 +236,20 @@ export default function CouponApplication({
 
       {coupons.length > 0 ? (
         <View style={styles.availableList}>
-          <Text style={styles.availableTitle}>Available here</Text>
+          <Text style={styles.availableTitle}>
+            Available Coupons ({coupons.length})
+          </Text>
           {coupons.map((availableCoupon) => (
             <View
               key={availableCoupon.id || availableCoupon.code}
               style={styles.availableCoupon}
             >
+              <View style={styles.couponCodeBox}>
+                <Text style={styles.availableCode}>
+                  {availableCoupon.code}
+                </Text>
+              </View>
               <View style={styles.availableCouponDetails}>
-                <Text style={styles.availableCode}>{availableCoupon.code}</Text>
                 <Text style={styles.availableDescription} numberOfLines={2}>
                   {availableCoupon.description ||
                     (availableCoupon.discount_type === 'percentage'
@@ -252,6 +265,11 @@ export default function CouponApplication({
                 Number(availableCoupon.max_discount_amount) > 0 ? (
                   <Text style={styles.availableTerms}>
                     Maximum savings {formatPrice(availableCoupon.max_discount_amount)}
+                  </Text>
+                ) : null}
+                {Number(availableCoupon.discount_amount) > 0 ? (
+                  <Text style={styles.savingsPill}>
+                    Save up to {formatPrice(availableCoupon.discount_amount)}
                   </Text>
                 ) : null}
               </View>
@@ -297,6 +315,9 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(23, 76, 54, 0.14)',
     backgroundColor: '#FFFFFF',
   },
+  compactContainer: {
+    backgroundColor: 'transparent',
+  },
   heading: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -317,16 +338,24 @@ const styles = StyleSheet.create({
   },
   inputRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
     marginTop: 12,
+    padding: 5,
+    borderWidth: 1,
+    borderColor: 'rgba(23, 76, 54, 0.2)',
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+  },
+  inputTicketIcon: {
+    width: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   input: {
     flex: 1,
     minHeight: 42,
-    paddingHorizontal: 11,
-    borderWidth: 1,
-    borderColor: 'rgba(23, 76, 54, 0.2)',
-    borderRadius: 10,
+    paddingHorizontal: 5,
     color: '#173E30',
     backgroundColor: '#FFFFFF',
     fontSize: 13,
@@ -384,20 +413,29 @@ const styles = StyleSheet.create({
     marginTop: 13,
   },
   availableTitle: {
-    color: '#796F65',
-    fontSize: 10,
+    color: '#173E30',
+    fontSize: 14,
     fontWeight: '700',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
   },
   availableCoupon: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
-    padding: 9,
-    borderRadius: 9,
-    backgroundColor: '#F5F7F1',
+    gap: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(23, 76, 54, 0.16)',
+    borderRadius: 13,
+    backgroundColor: '#FFFFFF',
+  },
+  couponCodeBox: {
+    minWidth: 80,
+    minHeight: 54,
+    paddingHorizontal: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+    backgroundColor: '#E8F2E7',
   },
   availableCouponDetails: {
     flex: 1,
@@ -405,8 +443,9 @@ const styles = StyleSheet.create({
   },
   availableCode: {
     color: '#173E30',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
+    textAlign: 'center',
   },
   availableDescription: {
     color: '#796F65',
@@ -415,6 +454,17 @@ const styles = StyleSheet.create({
   availableTerms: {
     color: '#796F65',
     fontSize: 9,
+  },
+  savingsPill: {
+    alignSelf: 'flex-start',
+    overflow: 'hidden',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+    color: '#174C36',
+    backgroundColor: '#E8F2E7',
+    fontSize: 10,
+    fontWeight: '700',
   },
   availableApplyButton: {
     minHeight: 32,

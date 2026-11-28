@@ -11,6 +11,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -58,6 +59,9 @@ export default function AddressRoute() {
 
   const [loading, setLoading] =
     useState(true);
+
+  const [refreshing, setRefreshing] =
+    useState(false);
 
   const [saving, setSaving] =
     useState(false);
@@ -115,9 +119,10 @@ export default function AddressRoute() {
   // LOAD ADDRESSES
   // -----------------------------------------
 
-  const loadAddresses = useCallback(async () => {
+  const loadAddresses = useCallback(async (isRefresh = false) => {
     try {
-      setLoading(true);
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
       const data = await getAddresses(token);
       setAddresses(data || []);
     } catch (error) {
@@ -128,7 +133,8 @@ export default function AddressRoute() {
         error?.message || 'Something went wrong.'
       );
     } finally {
-      setLoading(false);
+      if (isRefresh) setRefreshing(false);
+      else setLoading(false);
     }
   }, [token]);
 
@@ -439,6 +445,9 @@ const handleSave = async () => {
         pathname: '/checkout',
         params: {
           addressId: String(addressToReturn.id),
+          ...(params?.selectedCartItemKeys !== undefined
+            ? { selectedCartItemKeys: params.selectedCartItemKeys }
+            : {}),
           ...(params?.buyNow
             ? { buyNow: String(params.buyNow) }
             : {}),
@@ -1032,6 +1041,14 @@ const handleSelectAddress = async (address) => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={
           styles.listContent
+        }
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => loadAddresses(true)}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
         }
       >
         {addresses.length === 0 ? (

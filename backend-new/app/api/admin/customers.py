@@ -1,8 +1,9 @@
+import logging
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from app.core.supabase import supabase
+from app.core.supabase import supabase, supabase_admin
 from app.core.security import get_current_admin
 
 router = APIRouter(
@@ -10,6 +11,19 @@ router = APIRouter(
     tags=["Admin Customers"],
     dependencies=[Depends(get_current_admin)],
 )
+
+logger = logging.getLogger(__name__)
+
+
+def _get_auth_email(user_id: str) -> str | None:
+    try:
+        response = supabase_admin.auth.admin.get_user_by_id(user_id)
+        auth_user = getattr(response, "user", None)
+        email = getattr(auth_user, "email", None)
+        return str(email).strip().lower() if email else None
+    except Exception:
+        logger.exception("Unable to retrieve customer email.")
+        raise
 
 
 class CustomerUpdate(BaseModel):
@@ -95,6 +109,8 @@ def list_customers(
                     },
                 )
             )
+            if not customer.get("email") and customer.get("id"):
+                customer["email"] = _get_auth_email(str(customer["id"]))
 
         month_start = datetime.now(timezone.utc).replace(
             day=1,

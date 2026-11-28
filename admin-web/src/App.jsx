@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   HashRouter,
   Navigate,
@@ -36,8 +36,100 @@ import {
 
 import './index.css';
 
+function getTableColumnKind(label) {
+  const normalized = label.toLowerCase().replace(/\s+/g, ' ').trim();
+
+  if (/action|manage|operation/.test(normalized)) return 'actions';
+  if (/status|approval|featured/.test(normalized)) return 'status';
+  if (/date|time|created|updated|expires/.test(normalized)) return 'date';
+  if (/qty|quantity|stock|rating|count/.test(normalized)) return 'quantity';
+  if (/price|amount|payable|commission|sales|revenue|balance|subtotal|discount|tax|fee|paid|unpaid|total/.test(normalized)) {
+    return 'currency';
+  }
+  if (/\bid\b|\bsku\b|\border\b|\breference\b|\btransaction\b|\bcode\b/.test(normalized)) {
+    return 'id';
+  }
+
+  return 'text';
+}
+
+function getExpandedColumnKinds(cells) {
+  return Array.from(cells).flatMap((cell) => {
+    const kind = getTableColumnKind(cell.textContent || '');
+    return Array(Math.max(1, cell.colSpan)).fill(kind);
+  });
+}
+
+function applyTableColumnKinds(table) {
+  const headerRows = Array.from(table.tHead?.rows || []);
+  const headerRow = headerRows.length
+    ? headerRows[headerRows.length - 1]
+    : Array.from(table.rows).find((row) =>
+        Array.from(row.cells).some((cell) => cell.tagName === 'TH')
+      );
+
+  if (!headerRow) return;
+
+  const kinds = getExpandedColumnKinds(headerRow.cells);
+  Array.from(headerRow.cells).forEach((cell) => {
+    cell.dataset.columnKind = getTableColumnKind(cell.textContent || '');
+  });
+
+  Array.from(table.rows).forEach((row) => {
+    if (headerRows.includes(row)) return;
+    let columnIndex = 0;
+    Array.from(row.cells).forEach((cell) => {
+      const kind = kinds[columnIndex] || 'text';
+      cell.dataset.columnKind = kind;
+      columnIndex += Math.max(1, cell.colSpan);
+    });
+  });
+}
+
 function AdminLayout({ onLogout }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    const root = document.querySelector('.admin-shell');
+    if (!root) return undefined;
+
+    const pendingTables = new Set();
+    const collectTables = (node) => {
+      const element = node instanceof Element
+        ? node
+        : node.parentElement;
+      if (!element || !root.contains(element)) return;
+
+      const containingTable = element.closest('table');
+      if (containingTable) pendingTables.add(containingTable);
+      element.querySelectorAll('table').forEach((table) => {
+        pendingTables.add(table);
+      });
+    };
+
+    root.querySelectorAll('table').forEach((table) => {
+      pendingTables.add(table);
+    });
+    pendingTables.forEach(applyTableColumnKinds);
+    pendingTables.clear();
+
+    const observer = new MutationObserver((records) => {
+      records.forEach((record) => {
+        collectTables(record.target);
+        record.addedNodes.forEach(collectTables);
+      });
+      pendingTables.forEach(applyTableColumnKinds);
+      pendingTables.clear();
+    });
+
+    observer.observe(root, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <div className="admin-shell">
@@ -180,6 +272,7 @@ function AdminLayout({ onLogout }) {
           </Routes>
         </main>
       </div>
+
     </div>
   );
 }

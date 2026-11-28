@@ -22,10 +22,10 @@ import Pagination, {
 } from '../components/Pagination.jsx';
 import CalendarDatePicker from '../components/CalendarDatePicker.jsx';
 import { AyurvedicHeroBanner } from '../components/AyurvedicDoodles.jsx';
+import AdminTableWrapper from '../components/AdminTableWrapper.jsx';
 
 const COUPON_PLACEMENTS = [
   { value: 'home', label: 'Home Page' },
-  { value: 'cart', label: 'Shopping Cart' },
   { value: 'checkout', label: 'Checkout' },
   { value: 'product_details', label: 'Product Details' },
 ];
@@ -91,10 +91,18 @@ function getPlacementLabel(location) {
   );
 }
 
+function getCouponDisplayLocations(locations) {
+  return Array.isArray(locations)
+    ? locations.filter((location) => location !== 'cart')
+    : [];
+}
+
 export default function Coupons() {
   const [coupons, setCoupons] = useState([]);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
+  const [displayFilter, setDisplayFilter] = useState('all');
+  const [validTillFilter, setValidTillFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -112,12 +120,41 @@ export default function Coupons() {
   const [productTargetSearch, setProductTargetSearch] = useState('');
   const [categoryTargetSearch, setCategoryTargetSearch] = useState('');
 
+  const now = new Date();
+  const visibleCoupons = coupons.filter((coupon) => {
+    const locations = Array.isArray(coupon.display_locations)
+      ? coupon.display_locations
+      : [];
+    const matchesDisplay = displayFilter === 'all' ||
+      locations.includes(displayFilter);
+    const expiry = coupon.expires_at ? new Date(coupon.expires_at) : null;
+    const matchesExpiry = validTillFilter === 'all' ||
+      (expiry && !Number.isNaN(expiry.getTime()) &&
+        (validTillFilter === 'expired'
+          ? expiry < now
+          : expiry >= now &&
+            expiry <= new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)));
+
+    return matchesDisplay && matchesExpiry;
+  });
+  const redemptionFields = ['redemption_count', 'usage_count', 'used_count'];
+  const hasRedemptionCounts = coupons.some((coupon) =>
+    redemptionFields.some((field) => coupon[field] != null)
+  );
+  const totalRedemptions = hasRedemptionCounts
+    ? coupons.reduce((total, coupon) => {
+        const field = redemptionFields.find((name) => coupon[name] != null);
+        const count = field ? Number(coupon[field]) : 0;
+        return total + (Number.isFinite(count) ? count : 0);
+      }, 0)
+    : null;
+
   const couponPageCount = Math.max(
     1,
-    Math.ceil(coupons.length / ADMIN_LIST_PAGE_SIZE)
+    Math.ceil(visibleCoupons.length / ADMIN_LIST_PAGE_SIZE)
   );
   const couponPage = Math.min(currentPage, couponPageCount - 1);
-  const pageCoupons = coupons.slice(
+  const pageCoupons = visibleCoupons.slice(
     couponPage * ADMIN_LIST_PAGE_SIZE,
     (couponPage + 1) * ADMIN_LIST_PAGE_SIZE
   );
@@ -292,7 +329,9 @@ export default function Coupons() {
       per_customer_limit: String(coupon.per_customer_limit ?? 1),
       first_order_only: Boolean(coupon.first_order_only),
       is_active: Boolean(coupon.is_active),
-      display_locations: coupon.display_locations || [],
+      display_locations: getCouponDisplayLocations(
+        coupon.display_locations
+      ),
       product_ids: coupon.product_ids || [],
       category_ids: coupon.category_ids || [],
     });
@@ -415,7 +454,7 @@ export default function Coupons() {
         eyebrow="AUMVEDA PROMOTIONS & OFFERS"
         title="Coupons & Promotional Campaigns"
         description="Create and manage discount coupons, minimum order thresholds, and promotional offers for your customers."
-        badgeText={`${coupons.length} Active Coupons`}
+        badgeText={`${coupons.filter((item) => item.is_active).length} Active Coupons`}
         doodle="flower"
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -465,6 +504,18 @@ export default function Coupons() {
             <strong>{coupons.filter((item) => !item.is_active).length}</strong>
           </div>
         </div>
+
+        <div className="coupon-stat-card">
+          <span className="coupon-stat-icon"><Eye size={20} /></span>
+          <div className="coupon-stat-info">
+            <small>Total redemptions</small>
+            <strong>
+              {totalRedemptions == null
+                ? '—'
+                : totalRedemptions.toLocaleString('en-IN')}
+            </strong>
+          </div>
+        </div>
       </div>
 
       <div className="coupon-toolbar">
@@ -492,28 +543,58 @@ export default function Coupons() {
           <option value="active">Active</option>
           <option value="inactive">Inactive</option>
         </select>
+
+        <select
+          value={displayFilter}
+          onChange={(event) => {
+            setDisplayFilter(event.target.value);
+            setCurrentPage(0);
+          }}
+          aria-label="Filter coupons by display location"
+        >
+          <option value="all">Display: All Pages</option>
+          {COUPON_PLACEMENTS.map(({ value, label }) => (
+            <option key={value} value={value}>{label}</option>
+          ))}
+        </select>
+
+        <select
+          value={validTillFilter}
+          onChange={(event) => {
+            setValidTillFilter(event.target.value);
+            setCurrentPage(0);
+          }}
+          aria-label="Filter coupons by validity date"
+        >
+          <option value="all">Valid Till: All Time</option>
+          <option value="expiring">Expires in 30 days</option>
+          <option value="expired">Expired</option>
+        </select>
       </div>
 
       <div className="coupon-table-card">
         <div className="coupon-table-title">
           <h3>All Coupons</h3>
-          <span className="count-badge">{coupons.length} {coupons.length === 1 ? 'coupon' : 'coupons'}</span>
+          <span className="count-badge">{visibleCoupons.length} {visibleCoupons.length === 1 ? 'coupon' : 'coupons'}</span>
         </div>
 
         {loading ? (
-          <div className="coupon-empty">Loading coupons...</div>
-        ) : coupons.length === 0 ? (
+          <div className="coupon-empty loading-state">
+            Loading coupons...
+          </div>
+        ) : visibleCoupons.length === 0 ? (
           <div className="coupon-empty">
             <TicketPercent size={34} />
             <strong>No coupons found</strong>
             <span>Create your first coupon to get started.</span>
           </div>
         ) : (
-          <div className="coupon-table-scroll">
+          <AdminTableWrapper className="coupon-table-scroll">
             <table className="coupon-table">
               <thead>
                 <tr>
-                  <th>Coupon</th>
+                  <th>Coupon Code</th>
+                  <th>Description</th>
                   <th>Displayed / applied</th>
                   <th>Discount</th>
                   <th>Minimum order</th>
@@ -526,22 +607,26 @@ export default function Coupons() {
               <tbody>
                 {pageCoupons.map((coupon) => (
                   <tr key={coupon.id}>
-                    <td>
-                      <strong className="coupon-code">
+                    <td className="admin-name-cell">
+                      <strong className="coupon-code" title={coupon.code}>
                         {coupon.code}
                       </strong>
-                      <small>{coupon.description || 'No description'}</small>
+                    </td>
+
+                    <td className="admin-name-cell">
+                      <small title={coupon.description || 'No description'}>{coupon.description || 'No description'}</small>
                     </td>
 
                     <td>
                       <div className="coupon-location-list">
-                        {Array.isArray(coupon.display_locations) &&
-                        coupon.display_locations.length > 0 ? (
-                          coupon.display_locations.map((location) => (
+                        {getCouponDisplayLocations(coupon.display_locations)
+                          .length > 0 ? (
+                          getCouponDisplayLocations(coupon.display_locations)
+                            .map((location) => (
                             <span key={location}>
                               {getPlacementLabel(location)}
                             </span>
-                          ))
+                            ))
                         ) : (
                           <span className="is-unspecified">
                             Not specified
@@ -550,17 +635,17 @@ export default function Coupons() {
                       </div>
                     </td>
 
-                    <td>
+                    <td className="admin-number-cell">
                       <strong>{formatDiscount(coupon)}</strong>
                     </td>
 
-                    <td>
+                    <td className="admin-number-cell">
                       ₹{Number(coupon.min_order_value || 0).toLocaleString('en-IN')}
                     </td>
 
-                    <td>{formatDate(coupon.expires_at)}</td>
+                    <td className="admin-number-cell">{formatDate(coupon.expires_at)}</td>
 
-                    <td>
+                    <td className="admin-status-cell">
                       <span
                         className={`coupon-status ${
                           coupon.is_active ? 'is-active' : 'is-inactive'
@@ -570,7 +655,7 @@ export default function Coupons() {
                       </span>
                     </td>
 
-                    <td>
+                    <td className="admin-actions-cell">
                       <div className="coupon-actions">
                         <button
                           type="button"
@@ -605,16 +690,17 @@ export default function Coupons() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminTableWrapper>
         )}
-        <Pagination
-          totalItems={coupons.length}
-          currentPage={couponPage}
-          pageSize={ADMIN_LIST_PAGE_SIZE}
-          onPageChange={setCurrentPage}
-          loading={loading}
-          itemLabel="coupons"
-        />
+        {!loading && (
+          <Pagination
+            totalItems={visibleCoupons.length}
+            currentPage={couponPage}
+            pageSize={ADMIN_LIST_PAGE_SIZE}
+            onPageChange={setCurrentPage}
+            itemLabel="coupons"
+          />
+        )}
       </div>
 
       {selectedCoupon && (
@@ -699,8 +785,11 @@ export default function Coupons() {
             <div className="coupon-detail-locations">
               <span>Display locations</span>
               <div>
-                {(selectedCoupon.display_locations || []).length
-                  ? selectedCoupon.display_locations.map((location) => (
+                {getCouponDisplayLocations(selectedCoupon.display_locations)
+                  .length
+                  ? getCouponDisplayLocations(
+                      selectedCoupon.display_locations
+                    ).map((location) => (
                       <span key={location}>
                         {getPlacementLabel(location)}
                       </span>
@@ -1114,9 +1203,9 @@ export default function Coupons() {
         }
         .coupons-heading h2 {
           margin: 0;
-          font-family: 'Playfair Display', Georgia, serif;
+          font-family: Georgia, "Times New Roman", serif;
           font-size: 26px;
-          font-weight: 700;
+          font-weight: 600;
           color: var(--brand-primary);
         }
         .coupon-primary-btn {
@@ -1148,8 +1237,8 @@ export default function Coupons() {
         .coupon-stat-card {
           display: flex;
           align-items: center;
-          gap: 16px;
-          padding: 20px 24px;
+          gap: 10px;
+          padding: 20px 20px;
           background: #FFFFFF;
           border: 1px solid #E7EAE2;
           border-radius: 16px;
@@ -1190,9 +1279,9 @@ export default function Coupons() {
         .coupon-stat-info strong {
           display: block;
           color: var(--brand-primary);
-          font-family: 'Playfair Display', Georgia, serif;
+          font-family: Georgia, "Times New Roman", serif;
           font-size: 26px;
-          font-weight: 700;
+          font-weight: 600;
           line-height: 1.1;
         }
         .coupon-toolbar {
@@ -1265,10 +1354,10 @@ export default function Coupons() {
         }
         .coupon-table-title h3 {
           margin: 0;
-          font-family: 'Playfair Display', Georgia, serif;
+          font-family: Georgia, "Times New Roman", serif;
           font-size: 18px;
           color: var(--brand-primary);
-          font-weight: 700;
+          font-weight: 600;
         }
         .count-badge {
           display: inline-flex;
@@ -1493,8 +1582,9 @@ export default function Coupons() {
         .coupons-page .coupon-modal-header h3 {
           margin: 4px 0 0;
           color: var(--brand-primary);
-          font-family: 'Playfair Display', Georgia, serif;
+          font-family: Georgia, "Times New Roman", serif;
           font-size: 21px;
+          font-weight: 600;
         }
         .coupons-page .coupon-close-btn {
           display: inline-flex;

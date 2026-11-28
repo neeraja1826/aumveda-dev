@@ -42,6 +42,43 @@ import {
   getProductBySlug,
 } from '../../src/services/productService';
 
+const PAYMENT_OPTIONS = [
+  {
+    id: 'cod',
+    title: 'Cash on Delivery',
+    subtitle: 'Pay when your order is delivered',
+    icon: 'cash-outline',
+  },
+  {
+    id: 'upi',
+    title: 'UPI',
+    subtitle: 'Pay using any UPI app',
+    icon: 'phone-portrait-outline',
+    comingSoon: true,
+  },
+  {
+    id: 'card',
+    title: 'Debit / Credit Card',
+    subtitle: 'Visa, Mastercard, RuPay & more',
+    icon: 'card-outline',
+    comingSoon: true,
+  },
+  {
+    id: 'net-banking',
+    title: 'Net Banking',
+    subtitle: 'Pay using your bank account',
+    icon: 'business-outline',
+    comingSoon: true,
+  },
+  {
+    id: 'wallet',
+    title: 'Wallets',
+    subtitle: 'Paytm, PhonePe & more',
+    icon: 'wallet-outline',
+    comingSoon: true,
+  },
+];
+
 export default function CheckoutRoute() {
   const router = useRouter();
 const {
@@ -51,6 +88,7 @@ const {
   variantId,
   quantity,
   addressId,
+  selectedCartItemKeys: selectedCartItemKeysParam,
 } = useLocalSearchParams();
   const {
     cartItems,
@@ -58,10 +96,29 @@ const {
     isEmpty: cartIsEmpty,
     isCartLoaded,
     clearCart,
+    removeFromCart,
   } = useCart();
 
   const isBuyNow = buyNow === 'true';
+  const selectedCartItemKeysJson = Array.isArray(selectedCartItemKeysParam)
+    ? selectedCartItemKeysParam[0]
+    : selectedCartItemKeysParam;
+  const selectedCartItemKeySet = useMemo(() => {
+    if (selectedCartItemKeysJson === undefined) return null;
+
+    try {
+      const keys = JSON.parse(selectedCartItemKeysJson);
+      if (!Array.isArray(keys) || keys.some((key) => key == null)) {
+        return new Set();
+      }
+      return new Set(keys.map(String));
+    } catch (error) {
+      console.error('Invalid selected cart item keys:', error);
+      return new Set();
+    }
+  }, [selectedCartItemKeysJson]);
   const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [couponSheetVisible, setCouponSheetVisible] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -220,8 +277,17 @@ const {
   ]);
 
   const checkoutItems = useMemo(
-    () => isBuyNow ? (buyNowItem ? [buyNowItem] : []) : cartItems,
-    [isBuyNow, buyNowItem, cartItems]
+    () =>
+      isBuyNow
+        ? buyNowItem
+          ? [buyNowItem]
+          : []
+        : selectedCartItemKeySet
+          ? cartItems.filter((item) =>
+              selectedCartItemKeySet.has(String(item.itemKey))
+            )
+          : cartItems,
+    [isBuyNow, buyNowItem, cartItems, selectedCartItemKeySet]
   );
 
   const subtotal = useMemo(
@@ -273,6 +339,9 @@ const {
 
   const [orderSuccessVisible, setOrderSuccessVisible] =
     useState(false);
+  const [orderSuccessMessage, setOrderSuccessMessage] = useState(
+    'Thank you for shopping with AUMVEDA. Your order has been received.'
+  );
 
   // The backend currently supports Cash on Delivery only.
   const [paymentMethod, setPaymentMethod] =
@@ -302,9 +371,9 @@ const {
   // -----------------------------------------
 
   const formatPrice = (value) => {
-    return `₹${Number(value || 0).toLocaleString(
-      'en-IN'
-    )}`;
+    return `₹${Number(value || 0).toLocaleString('en-IN', {
+      maximumFractionDigits: 2,
+    })}`;
   };
 
   // -----------------------------------------
@@ -370,6 +439,9 @@ setSelectedAddressId(addressToSelect?.id ?? null);
       pathname: '/address',
       params: {
         returnToCheckout: 'true',
+        ...(selectedCartItemKeysJson !== undefined
+          ? { selectedCartItemKeys: selectedCartItemKeysJson }
+          : {}),
         ...(buyNow ? { buyNow: String(buyNow) } : {}),
         ...(productId ? { productId: String(productId) } : {}),
         ...(productSlug ? { productSlug: String(productSlug) } : {}),
@@ -384,6 +456,9 @@ setSelectedAddressId(addressToSelect?.id ?? null);
       pathname: '/address',
       params: {
         returnToCheckout: 'true',
+        ...(selectedCartItemKeysJson !== undefined
+          ? { selectedCartItemKeys: selectedCartItemKeysJson }
+          : {}),
         ...(buyNow ? { buyNow: String(buyNow) } : {}),
         ...(productId ? { productId: String(productId) } : {}),
         ...(productSlug ? { productSlug: String(productSlug) } : {}),
@@ -401,6 +476,9 @@ setSelectedAddressId(addressToSelect?.id ?? null);
       params: {
         addressId: String(selectedAddress.id),
         returnToCheckout: 'true',
+        ...(selectedCartItemKeysJson !== undefined
+          ? { selectedCartItemKeys: selectedCartItemKeysJson }
+          : {}),
         ...(buyNow ? { buyNow: String(buyNow) } : {}),
         ...(productId ? { productId: String(productId) } : {}),
         ...(productSlug ? { productSlug: String(productSlug) } : {}),
@@ -588,13 +666,28 @@ setSelectedAddressId(addressToSelect?.id ?? null);
       // Buy Now is a direct checkout and must not remove
       // unrelated products from the user's cart.
       if (!isBuyNow) {
-        await clearCart();
+        const isPartialCartOrder =
+          selectedCartItemKeySet !== null &&
+          checkoutItems.length < cartItems.length;
+        const cleanupSucceeded = isPartialCartOrder
+          ? (
+              await Promise.all(
+                checkoutItems.map((item) => removeFromCart(item.itemKey))
+              )
+            ).every(Boolean)
+          : await clearCart();
+
         try {
           await clearStoredCoupon();
         } catch (storageError) {
           console.error('Unable to clear the applied coupon:', storageError);
         }
         setAppliedCoupon(null);
+        setOrderSuccessMessage(
+          cleanupSucceeded
+            ? 'Thank you for shopping with AUMVEDA. Your order has been received.'
+            : 'Your order was placed, but some purchased items may still be in your cart. Please review your cart before ordering again.'
+        );
       }
 
       // -----------------------------------------
@@ -728,11 +821,11 @@ setSelectedAddressId(addressToSelect?.id ?? null);
         <Pressable
           style={styles.shopButton}
           onPress={() =>
-            router.replace('/(tabs)')
+            selectedCartItemKeySet ? router.back() : router.replace('/(tabs)')
           }
         >
           <Text style={styles.shopButtonText}>
-            Continue Shopping
+            {selectedCartItemKeySet ? 'Back to Cart' : 'Continue Shopping'}
           </Text>
         </Pressable>
       </SafeAreaView>
@@ -761,7 +854,14 @@ setSelectedAddressId(addressToSelect?.id ?? null);
           style={styles.shopButton}
           onPress={() => router.push({
             pathname: '/(auth)/login',
-            params: { returnTo: '/checkout' },
+            params: {
+              returnTo:
+                selectedCartItemKeysJson !== undefined
+                  ? `/checkout?selectedCartItemKeys=${encodeURIComponent(
+                      selectedCartItemKeysJson
+                    )}`
+                  : '/checkout',
+            },
           })}
         >
           <Text style={styles.shopButtonText}>Sign in</Text>
@@ -770,7 +870,14 @@ setSelectedAddressId(addressToSelect?.id ?? null);
           style={styles.registerButton}
           onPress={() => router.push({
             pathname: '/(auth)/register',
-            params: { returnTo: '/checkout' },
+            params: {
+              returnTo:
+                selectedCartItemKeysJson !== undefined
+                  ? `/checkout?selectedCartItemKeys=${encodeURIComponent(
+                      selectedCartItemKeysJson
+                    )}`
+                  : '/checkout',
+            },
           })}
         >
           <Text style={styles.registerButtonText}>Create account</Text>
@@ -817,9 +924,6 @@ setSelectedAddressId(addressToSelect?.id ?? null);
         </Pressable>
 
         <View style={styles.headerHeading}>
-          <Text style={styles.headerEyebrow}>
-            AUMVEDA
-          </Text>
           <Text style={styles.headerTitle}>
             Checkout
           </Text>
@@ -856,13 +960,23 @@ setSelectedAddressId(addressToSelect?.id ?? null);
 
             <View style={styles.sectionHeaderText}>
               <Text style={styles.sectionTitle}>
-                Delivery Address
-              </Text>
-
-              <Text style={styles.sectionSubtitle}>
-                Where should we deliver your order?
+                Deliver to
               </Text>
             </View>
+
+            {selectedAddress ? (
+              <Pressable
+                onPress={handleShowAllAddresses}
+                style={styles.compactChangeButton}
+              >
+                <Text style={styles.compactChangeText}>Change</Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={17}
+                  color={colors.primary}
+                />
+              </Pressable>
+            ) : null}
           </View>
 
           {/* LOADING */}
@@ -988,38 +1102,23 @@ setSelectedAddressId(addressToSelect?.id ?? null);
             <View>
               {selectedAddress ? (
                 <View style={styles.addressCard}>
-                  <View style={styles.compactAddressHeader}>
-                    <View style={styles.compactAddressTitle}>
-                      <Text style={styles.addressRecipient}>
-                        {selectedAddress.recipient_name}
-                      </Text>
+                  <View style={styles.compactAddressTitle}>
+                    <Text style={styles.addressRecipient}>
+                      {selectedAddress.recipient_name}
+                    </Text>
 
-                      {selectedAddress.label ? (
-                        <View style={styles.compactAddressLabel}>
-                          <Text style={styles.compactAddressLabelText}>
-                            {selectedAddress.label.toUpperCase()}
-                          </Text>
-                        </View>
-                      ) : null}
-                    </View>
-
-                    <Pressable
-                      onPress={handleShowAllAddresses}
-                      style={styles.compactChangeButton}
-                    >
-                      <Text style={styles.compactChangeText}>
-                        CHANGE
-                      </Text>
-                    </Pressable>
+                    {selectedAddress.label ? (
+                      <View style={styles.compactAddressLabel}>
+                        <Text style={styles.compactAddressLabelText}>
+                          {selectedAddress.label.toUpperCase()}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
-
-                  <Text style={styles.compactAddressPhone}>
-                    {selectedAddress.phone}
-                  </Text>
 
                   <Text
                     style={styles.compactAddressText}
-                    numberOfLines={3}
+                    numberOfLines={2}
                   >
                     {[
                       selectedAddress.address_line1,
@@ -1030,6 +1129,10 @@ setSelectedAddressId(addressToSelect?.id ?? null);
                     ]
                       .filter(Boolean)
                       .join(', ')}
+                  </Text>
+
+                  <Text style={styles.compactAddressPhone}>
+                    {selectedAddress.phone}
                   </Text>
                 </View>
               ) : (
@@ -1069,18 +1172,29 @@ setSelectedAddressId(addressToSelect?.id ?? null);
               />
             </View>
 
-            <View>
-              <Text style={styles.sectionTitle}>
-                Your Order
-              </Text>
-
-              <Text style={styles.sectionSubtitle}>
-                {checkoutItems.length}{' '}
-                {checkoutItems.length === 1
-                  ? 'item'
-                  : 'items'}
-              </Text>
+            <View style={styles.sectionHeaderText}>
+              <View style={styles.orderSummaryTitle}>
+                <Text style={styles.sectionTitle}>Order Summary</Text>
+                <Text style={styles.itemCount}>
+                  ({checkoutItems.length}{' '}
+                  {checkoutItems.length === 1 ? 'Item' : 'Items'})
+                </Text>
+              </View>
             </View>
+
+            {!isBuyNow ? (
+              <Pressable
+                onPress={() => router.back()}
+                style={styles.editItemsButton}
+              >
+                <Text style={styles.compactChangeText}>Edit Items</Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={17}
+                  color={colors.primary}
+                />
+              </Pressable>
+            ) : null}
           </View>
 
           {checkoutItems.map((item) => (
@@ -1205,6 +1319,46 @@ setSelectedAddressId(addressToSelect?.id ?? null);
           ))}
         </View>
 
+        <Pressable
+          style={styles.couponSection}
+          onPress={() => setCouponSheetVisible(true)}
+        >
+          <View style={styles.sectionIcon}>
+            <Ionicons
+              name="ticket-outline"
+              size={20}
+              color={colors.primary}
+            />
+          </View>
+
+          <View style={styles.couponSectionContent}>
+            <Text style={styles.sectionTitle}>Apply Coupon</Text>
+            {effectiveCoupon?.applied ? (
+              <View style={styles.appliedCouponSummary}>
+                <Ionicons
+                  name="checkmark-circle"
+                  size={15}
+                  color="#2A8D43"
+                />
+                <Text style={styles.appliedCouponSummaryText}>
+                  {effectiveCoupon.code} applied — saving{' '}
+                  {formatPrice(couponDiscount)}
+                </Text>
+              </View>
+            ) : (
+              <Text style={styles.sectionSubtitle}>
+                Save more on this order
+              </Text>
+            )}
+          </View>
+
+          <Ionicons
+            name="chevron-forward"
+            size={19}
+            color={colors.primary}
+          />
+        </Pressable>
+
         {/* -------------------------------- */}
         {/* PAYMENT METHOD */}
         {/* -------------------------------- */}
@@ -1225,51 +1379,74 @@ setSelectedAddressId(addressToSelect?.id ?? null);
               </Text>
 
               <Text style={styles.sectionSubtitle}>
-                Choose how you would like to pay
+                Choose a payment option
               </Text>
             </View>
           </View>
 
-          <Pressable
-            style={[
-              styles.paymentOption,
-              styles.paymentOptionLast,
-              paymentMethod === 'cod' &&
-                styles.paymentOptionSelected,
-            ]}
-            onPress={() =>
-              setPaymentMethod('cod')
-            }
-          >
-            <View style={styles.paymentOptionIcon}>
-              <Ionicons
-                name="cash-outline"
-                size={20}
-                color={colors.primary}
-              />
-            </View>
+          <View style={styles.paymentOptions}>
+            {PAYMENT_OPTIONS.map((option, index) => {
+              const isSelected = paymentMethod === option.id;
+              const isLastOption = index === PAYMENT_OPTIONS.length - 1;
 
-            <View style={styles.paymentOptionContent}>
-              <Text style={styles.paymentOptionTitle}>
-                Cash on Delivery
-              </Text>
-              <Text style={styles.paymentOptionSubtitle}>
-                Pay when your order arrives
-              </Text>
-            </View>
+              return (
+                <Pressable
+                  key={option.id}
+                  style={[
+                    styles.paymentOption,
+                    isLastOption && styles.paymentOptionLast,
+                    isSelected && styles.paymentOptionSelected,
+                    option.comingSoon && styles.paymentOptionUnavailable,
+                  ]}
+                  onPress={() => {
+                    if (option.comingSoon) {
+                      Alert.alert(
+                        'Coming soon',
+                        'Online payments are not available yet. Please choose Cash on Delivery.'
+                      );
+                      return;
+                    }
 
-            <View
-              style={[
-                styles.radioOuter,
-                paymentMethod === 'cod' &&
-                  styles.radioOuterSelected,
-              ]}
-            >
-              {paymentMethod === 'cod' ? (
-                <View style={styles.radioInner} />
-              ) : null}
-            </View>
-          </Pressable>
+                    setPaymentMethod(option.id);
+                  }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: isSelected }}
+                >
+                  <View style={styles.paymentOptionIcon}>
+                    <Ionicons
+                      name={option.icon}
+                      size={20}
+                      color={option.comingSoon ? colors.textSecondary : colors.primary}
+                    />
+                  </View>
+
+                  <View style={styles.paymentOptionContent}>
+                    <Text style={styles.paymentOptionTitle}>
+                      {option.title}
+                    </Text>
+                    <Text style={styles.paymentOptionSubtitle}>
+                      {option.subtitle}
+                    </Text>
+                  </View>
+
+                  {option.comingSoon ? (
+                    <Text style={styles.paymentComingSoon}>Coming soon</Text>
+                  ) : (
+                    <View
+                      style={[
+                        styles.radioOuter,
+                        isSelected && styles.radioOuterSelected,
+                      ]}
+                    >
+                      {isSelected ? (
+                        <View style={styles.radioInner} />
+                      ) : null}
+                    </View>
+                  )}
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
 
         {/* -------------------------------- */}
@@ -1277,100 +1454,81 @@ setSelectedAddressId(addressToSelect?.id ?? null);
         {/* -------------------------------- */}
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            Price Details
-          </Text>
+          <View style={[styles.sectionHeader, styles.priceDetailsHeader]}>
+            <View style={styles.sectionIcon}>
+              <Ionicons
+                name="receipt-outline"
+                size={19}
+                color={colors.primary}
+              />
+            </View>
+            <Text style={styles.sectionTitle}>Price Details</Text>
+          </View>
 
           <View style={styles.priceRow}>
-            <Text
-              style={
-                styles.priceLabel
-              }
-            >
-              Subtotal
+            <Text style={styles.priceLabel}>
+              Item Total ({checkoutItems.length}{' '}
+              {checkoutItems.length === 1 ? 'Item' : 'Items'})
             </Text>
 
-            <Text
-              style={
-                styles.priceValue
-              }
-            >
+            <Text style={styles.priceValue}>
               {formatPrice(subtotal)}
             </Text>
           </View>
 
-          <CouponApplication
-            placement="checkout"
-            subtotal={subtotal}
-            coupon={effectiveCoupon}
-            onChange={setAppliedCoupon}
-            variantId={isBuyNow ? checkoutItems[0]?.variantId : null}
-            quantity={isBuyNow ? buyNowQuantity : null}
-            contextKey={couponContextKey}
-            persist={!isBuyNow}
-          />
-
-          <View style={styles.priceRow}>
-            <Text
-              style={
-                styles.priceLabel
-              }
-            >
-              Delivery
-            </Text>
-
-            <Text
-              style={[
-                styles.priceValue,
-                deliveryCharge === 0 &&
-                  styles.freeText,
-              ]}
-            >
-              {deliveryCharge === 0
-                ? 'FREE'
-                : formatPrice(
-                    deliveryCharge
-                  )}
-            </Text>
-          </View>
-
-          {deliveryCharge === 0 ? (
-            <Text
-              style={
-                styles.freeDeliveryNote
-              }
-            >
-              Free delivery
-            </Text>
-          ) : null}
-
           {couponDiscount > 0 ? (
             <View style={styles.priceRow}>
-              <Text style={styles.priceLabel}>
-                Coupon discount
+              <Text style={styles.couponDiscountLabel}>
+                Coupon Discount
               </Text>
               <Text style={styles.couponDiscount}>
-                -{formatPrice(couponDiscount)}
+                - {formatPrice(couponDiscount)}
               </Text>
             </View>
           ) : null}
 
-          <View
-            style={styles.divider}
-          />
+          <View style={styles.priceRow}>
+            <View style={styles.deliveryLabelRow}>
+              <Text style={styles.priceLabel}>Delivery Charges</Text>
+              <Pressable
+                accessibilityLabel="Delivery charges information"
+                onPress={() =>
+                  Alert.alert(
+                    'Delivery charges',
+                    deliveryCharge === 0
+                      ? 'Delivery is free for this order.'
+                      : `Delivery charge: ${formatPrice(deliveryCharge)}.`
+                  )
+                }
+              >
+                <Ionicons
+                  name="information-circle-outline"
+                  size={16}
+                  color={colors.textSecondary}
+                />
+              </Pressable>
+            </View>
 
-          <View
-            style={styles.totalRow}
-          >
             <Text
-              style={styles.totalLabel}
+              style={[
+                styles.priceValue,
+                deliveryCharge === 0 && styles.freeText,
+              ]}
             >
-              Total
+              {deliveryCharge === 0
+                ? 'FREE'
+                : formatPrice(deliveryCharge)}
+            </Text>
+          </View>
+
+          <View style={styles.divider} />
+
+          <View style={styles.totalRow}>
+            <Text style={styles.totalLabel}>
+              Total Amount
             </Text>
 
-            <Text
-              style={styles.totalValue}
-            >
+            <Text style={styles.totalValue}>
               {formatPrice(total)}
             </Text>
           </View>
@@ -1390,7 +1548,7 @@ setSelectedAddressId(addressToSelect?.id ?? null);
           <Text
             style={styles.bottomLabel}
           >
-            Total Amount
+            Total Payable
           </Text>
 
           <Text
@@ -1451,6 +1609,59 @@ setSelectedAddressId(addressToSelect?.id ?? null);
       </KeyboardAvoidingView>
 
       <Modal
+        visible={couponSheetVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setCouponSheetVisible(false)}
+      >
+        <View style={styles.couponModalBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setCouponSheetVisible(false)}
+            accessibilityLabel="Close coupon sheet"
+          />
+
+          <View style={styles.couponSheet}>
+            <View style={styles.couponSheetHandle} />
+
+            <View style={styles.couponSheetHeader}>
+              <Text style={styles.couponSheetTitle}>Apply Coupon</Text>
+              <Pressable
+                onPress={() => setCouponSheetVisible(false)}
+                hitSlop={10}
+                accessibilityLabel="Close coupons"
+              >
+                <Ionicons
+                  name="close"
+                  size={28}
+                  color={colors.textSecondary}
+                />
+              </Pressable>
+            </View>
+
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.couponSheetContent}
+            >
+              <CouponApplication
+                placement="checkout"
+                subtotal={subtotal}
+                coupon={effectiveCoupon}
+                onChange={setAppliedCoupon}
+                variantId={isBuyNow ? checkoutItems[0]?.variantId : null}
+                quantity={isBuyNow ? buyNowQuantity : null}
+                contextKey={couponContextKey}
+                persist={!isBuyNow}
+                showHeading={false}
+                compact
+              />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
         visible={orderSuccessVisible}
         transparent
         animationType="fade"
@@ -1466,7 +1677,7 @@ setSelectedAddressId(addressToSelect?.id ?? null);
             </View>
             <Text style={styles.successModalTitle}>Order placed successfully!</Text>
             <Text style={styles.successModalMessage}>
-              Thank you for shopping with AUMVEDA. Your order has been received.
+              {orderSuccessMessage}
             </Text>
             <Pressable
               style={styles.successPrimaryButton}
@@ -1571,6 +1782,42 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
   },
+  couponModalBackdrop: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(24, 28, 26, 0.62)',
+  },
+  couponSheet: {
+    maxHeight: '84%',
+    paddingTop: 10,
+    paddingHorizontal: 20,
+    paddingBottom: 22,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    backgroundColor: colors.white,
+  },
+  couponSheetHandle: {
+    alignSelf: 'center',
+    width: 38,
+    height: 5,
+    marginBottom: 20,
+    borderRadius: 3,
+    backgroundColor: '#A5A5A5',
+  },
+  couponSheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  couponSheetTitle: {
+    fontSize: 19,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  couponSheetContent: {
+    paddingBottom: 10,
+  },
   container: {
     flex: 1,
     backgroundColor:
@@ -1578,14 +1825,14 @@ const styles = StyleSheet.create({
   },
 
   header: {
-    minHeight: 76,
-    paddingHorizontal: 18,
+    minHeight: 56,
+    marginHorizontal: 16,
+    marginTop: 4,
+    paddingHorizontal: 13,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    borderBottomWidth: 1,
-    borderBottomColor:
-      colors.border,
+    borderRadius: 17,
     backgroundColor: colors.white,
   },
 
@@ -1603,16 +1850,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
-  headerEyebrow: {
-    marginBottom: 2,
-    fontSize: 8,
-    fontWeight: '700',
-    letterSpacing: 1.8,
-    color: colors.secondary,
-  },
-
   headerTitle: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '700',
     color: colors.text,
   },
@@ -1628,29 +1867,28 @@ const styles = StyleSheet.create({
 
   scrollContent: {
     paddingHorizontal: 16,
-    paddingTop: 20,
+    paddingTop: 12,
     paddingBottom: 16,
   },
 
   section: {
-    marginBottom: 16,
-    padding: 17,
-    borderRadius: 22,
+    marginBottom: 12,
+    padding: 13,
+    borderRadius: 19,
     backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor:
-      colors.border,
+    borderColor: '#F0ECE5',
     shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.045,
-    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.055,
+    shadowRadius: 8,
     elevation: 2,
   },
 
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 10,
   },
 
   sectionHeaderText: {
@@ -1658,19 +1896,18 @@ const styles = StyleSheet.create({
   },
 
   sectionIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 15,
-    marginRight: 11,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    marginRight: 10,
     alignItems: 'center',
     justifyContent:
       'center',
-    backgroundColor:
-      colors.cream,
+    backgroundColor: '#EEF5E9',
   },
 
   sectionTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: colors.text,
     letterSpacing: -0.2,
@@ -1678,9 +1915,63 @@ const styles = StyleSheet.create({
 
   sectionSubtitle: {
     marginTop: 3,
-    fontSize: 11,
+    fontSize: 10,
     color:
       colors.textSecondary,
+  },
+
+  orderSummaryTitle: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 5,
+  },
+
+  itemCount: {
+    fontSize: 12,
+    color: colors.textSecondary,
+  },
+
+  editItemsButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: 6,
+  },
+
+  couponSection: {
+    minHeight: 66,
+    marginBottom: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 19,
+    borderWidth: 1,
+    borderColor: '#F0ECE5',
+    backgroundColor: colors.white,
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.055,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+
+  couponSectionContent: {
+    flex: 1,
+  },
+
+  appliedCouponSummary: {
+    marginTop: 3,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+
+  appliedCouponSummaryText: {
+    flex: 1,
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#278A3D',
   },
 
   // -----------------------------------------
@@ -1797,14 +2088,8 @@ const styles = StyleSheet.create({
   },
 
   addressCard: {
-    padding: 15,
-    marginBottom: 10,
-    borderRadius: 16,
-    backgroundColor:
-      colors.background,
-    borderWidth: 1,
-    borderColor:
-      colors.border,
+    paddingHorizontal: 48,
+    paddingBottom: 2,
   },
 
   addressCardSelected: {
@@ -1981,8 +2266,8 @@ const styles = StyleSheet.create({
   // -----------------------------------------
 
   productRow: {
-    minHeight: 92,
-    paddingVertical: 12,
+    minHeight: 68,
+    paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
     borderTopWidth: 1,
@@ -1991,9 +2276,9 @@ const styles = StyleSheet.create({
   },
 
   productImageBox: {
-    width: 72,
-    height: 72,
-    borderRadius: 15,
+    width: 45,
+    height: 45,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent:
       'center',
@@ -2009,7 +2294,7 @@ const styles = StyleSheet.create({
 
   productInfo: {
     flex: 1,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
   },
 
   productName: {
@@ -2082,31 +2367,35 @@ const styles = StyleSheet.create({
   // -----------------------------------------
 
   paymentOption: {
-    minHeight: 74,
-    paddingHorizontal: 13,
+    minHeight: 51,
+    paddingHorizontal: 7,
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
+    borderBottomWidth: 1,
     borderColor: colors.border,
-    borderRadius: 16,
-    marginBottom: 11,
-    backgroundColor: colors.background,
+    backgroundColor: colors.white,
+  },
+
+  paymentOptions: {
+    marginTop: -7,
   },
 
   paymentOptionSelected: {
     borderColor: colors.primary,
     backgroundColor: colors.cream,
-    borderWidth: 1.5,
+    borderWidth: 1,
+    borderRadius: 11,
+    marginVertical: 3,
   },
 
   paymentOptionLast: {
-    marginBottom: 0,
+    borderBottomWidth: 0,
   },
 
   paymentOptionIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.white,
@@ -2114,7 +2403,7 @@ const styles = StyleSheet.create({
 
   paymentOptionContent: {
     flex: 1,
-    marginLeft: 11,
+    marginLeft: 8,
   },
 
   paymentOptionTitle: {
@@ -2124,8 +2413,18 @@ const styles = StyleSheet.create({
   },
 
   paymentOptionSubtitle: {
-    marginTop: 4,
+    marginTop: 2,
     fontSize: 10,
+    color: colors.textSecondary,
+  },
+
+  paymentOptionUnavailable: {
+    opacity: 0.72,
+  },
+
+  paymentComingSoon: {
+    fontSize: 8,
+    fontWeight: '600',
     color: colors.textSecondary,
   },
 
@@ -2134,17 +2433,20 @@ const styles = StyleSheet.create({
   // -----------------------------------------
 
   priceRow: {
-    marginTop: 12,
+    marginTop: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent:
       'space-between',
   },
 
+  priceDetailsHeader: {
+    marginBottom: 8,
+  },
+
   priceLabel: {
     fontSize: 12,
-    color:
-      colors.textSecondary,
+    color: colors.text,
   },
 
   priceValue: {
@@ -2159,25 +2461,30 @@ const styles = StyleSheet.create({
     color: '#26734D',
   },
 
-  freeText: {
-    color: colors.primary,
+  couponDiscountLabel: {
+    fontSize: 12,
+    color: '#26734D',
   },
 
-  freeDeliveryNote: {
-    marginTop: 7,
-    fontSize: 10,
+  deliveryLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+
+  freeText: {
     color: colors.primary,
   },
 
   divider: {
     height: 1,
-    marginTop: 16,
+    marginTop: 13,
     backgroundColor:
       colors.border,
   },
 
   totalRow: {
-    marginTop: 14,
+    marginTop: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent:
@@ -2197,7 +2504,7 @@ const styles = StyleSheet.create({
   },
 
   bottomSpace: {
-    height: 110,
+    height: 92,
   },
 
   // -----------------------------------------
@@ -2205,9 +2512,9 @@ const styles = StyleSheet.create({
   // -----------------------------------------
 
   bottomBar: {
-    minHeight: 88,
+    minHeight: 76,
     paddingHorizontal: 18,
-    paddingVertical: 12,
+    paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent:
@@ -2224,21 +2531,22 @@ const styles = StyleSheet.create({
   },
 
   bottomLabel: {
-    fontSize: 10,
+    fontSize: 11,
     color:
       colors.textSecondary,
   },
 
   bottomTotal: {
     marginTop: 2,
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '800',
     color: colors.text,
   },
 
   placeOrderButton: {
-    minWidth: 165,
-    height: 52,
+    minWidth: 0,
+    flex: 0.58,
+    height: 48,
     paddingHorizontal: 20,
     borderRadius: 26,
     flexDirection: 'row',
@@ -2356,18 +2664,18 @@ const styles = StyleSheet.create({
   },
 
   compactAddressTitle: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 7,
+    gap: 8,
+    marginBottom: 4,
   },
 
   compactAddressLabel: {
-    backgroundColor: '#F1F3F6',
+    backgroundColor: '#F3F0E7',
     paddingHorizontal: 7,
     paddingVertical: 3,
-    borderRadius: 4,
+    borderRadius: 10,
   },
 
   compactAddressLabelText: {
@@ -2377,27 +2685,29 @@ const styles = StyleSheet.create({
   },
 
   compactChangeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 1,
     paddingVertical: 6,
     paddingLeft: 8,
   },
 
   compactChangeText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
     color: colors.primary,
-    letterSpacing: 0.4,
   },
 
   compactAddressPhone: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#333333',
-    marginBottom: 5,
+    marginTop: 4,
+    fontSize: 11,
+    fontWeight: '500',
+    color: colors.textSecondary,
   },
 
   compactAddressText: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: '#565656',
+    fontSize: 11,
+    lineHeight: 17,
+    color: colors.textSecondary,
   },
 });

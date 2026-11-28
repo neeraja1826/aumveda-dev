@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Plus, Search, X } from 'lucide-react';
+import {
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
+  MapPin,
+  Plus,
+  RefreshCw,
+  Search,
+  UsersRound,
+  X,
+} from 'lucide-react';
 import {
   getResource,
   updateResourceStatus,
@@ -9,8 +19,8 @@ import {
   createVendor,
   updateProductApproval,
 } from '../services/adminService.js';
+import AdminTableWrapper from '../components/AdminTableWrapper.jsx';
 
-const statuses = ['pending', 'approved', 'rejected', 'suspended'];
 const VENDOR_DETAILS_PAGE_SIZE = 10;
 
 const emptyVendorForm = {
@@ -54,8 +64,11 @@ export default function Vendors() {
   const navigate = useNavigate();
   const { vendorId } = useParams();
   const [items, setItems] = useState([]);
-
-  const [status, setStatus] = useState('');
+  const [vendorSummary, setVendorSummary] = useState(null);
+  const [vendorFilter, setVendorFilter] = useState('all');
+  const [locationFilter, setLocationFilter] = useState('all');
+  const [commissionFilter, setCommissionFilter] = useState('all');
+  const [joinedFilter, setJoinedFilter] = useState('all');
   const [search, setSearch] = useState('');
 
   const [loading, setLoading] = useState(true);
@@ -94,8 +107,8 @@ export default function Vendors() {
     let active = true;
 
     const params = {
-      ...(status ? { status } : {}),
       ...(search.trim() ? { search: search.trim() } : {}),
+      limit: 100,
     };
 
     Promise.resolve()
@@ -109,6 +122,7 @@ export default function Vendors() {
         if (!active) return;
 
         setItems(result?.items || []);
+        setVendorSummary(result?.summary || null);
       })
       .catch((requestError) => {
         if (!active) return;
@@ -126,7 +140,7 @@ export default function Vendors() {
     return () => {
       active = false;
     };
-  }, [status, search, reload, vendorId]);
+  }, [search, reload, vendorId]);
 
   /*
    * Open vendor details page
@@ -357,6 +371,56 @@ export default function Vendors() {
     setVendorForm(emptyVendorForm);
   }
 
+  const totalVendorCount = Number(
+    vendorSummary?.total_vendors ?? items.length
+  );
+  const activeVendorCount = Number(
+    vendorSummary?.approved_vendors ??
+      items.filter((item) => item.status === 'approved').length
+  );
+  const inReviewVendorCount = Number(
+    vendorSummary?.pending_vendors ??
+      items.filter((item) => item.status === 'pending').length
+  );
+  const inactiveVendorCount = Math.max(
+    0,
+    totalVendorCount - activeVendorCount - inReviewVendorCount
+  );
+  const locationOptions = [...new Set(
+    items
+      .map((item) => [item.city, item.state].filter(Boolean).join(', '))
+      .filter(Boolean)
+  )].sort((first, second) => first.localeCompare(second));
+  const joinedCutoff = joinedFilter === 'all'
+    ? 0
+    : Date.now() - Number(joinedFilter) * 24 * 60 * 60 * 1000;
+  const visibleItems = items.filter((item) => {
+    const matchesStatus = vendorFilter === 'all' ||
+      (vendorFilter === 'active' &&
+        item.status === 'approved' &&
+        item.is_active !== false) ||
+      (vendorFilter === 'review' && item.status === 'pending') ||
+      (vendorFilter === 'inactive' &&
+        (item.is_active === false ||
+          item.status === 'rejected' ||
+          item.status === 'suspended'));
+    const itemLocation = [item.city, item.state]
+      .filter(Boolean)
+      .join(', ');
+    const matchesLocation =
+      locationFilter === 'all' || itemLocation === locationFilter;
+    const commission = Number(item.commission_rate ?? 0);
+    const matchesCommission = commissionFilter === 'all' ||
+      (commissionFilter === 'zero' && commission === 0) ||
+      (commissionFilter === 'under10' && commission > 0 && commission <= 10) ||
+      (commissionFilter === 'over10' && commission > 10);
+    const joinedDate = new Date(item.created_at).getTime();
+    const matchesJoined = joinedFilter === 'all' ||
+      (Number.isFinite(joinedDate) && joinedDate >= joinedCutoff);
+
+    return matchesStatus && matchesLocation && matchesCommission && matchesJoined;
+  });
+
   /*
    * Vendor Details is now a page,
    * NOT a popup.
@@ -393,8 +457,27 @@ export default function Vendors() {
 
         <div className="vendor-hero-badge">
           <span className="vendor-pulse-dot" />
-          <span>{items.length} Suppliers</span>
+          <span>{totalVendorCount} Suppliers</span>
         </div>
+      </div>
+
+      <div className="vendor-overview-grid">
+        {[
+          { label: 'Total Vendors', value: totalVendorCount, Icon: UsersRound, tone: 'teal' },
+          { label: 'Active Vendors', value: activeVendorCount, Icon: CheckCircle2, tone: 'green' },
+          { label: 'In Review', value: inReviewVendorCount, Icon: Clock3, tone: 'gold' },
+          { label: 'Inactive Vendors', value: inactiveVendorCount, Icon: UsersRound, tone: 'red' },
+        ].map(({ label, value, Icon, tone }) => (
+          <article className={`vendor-overview-card vendor-overview-card--${tone}`} key={label}>
+            <span className="vendor-overview-icon">
+              <Icon size={19} strokeWidth={1.9} />
+            </span>
+            <div>
+              <span>{label}</span>
+              <strong>{value.toLocaleString('en-IN')}</strong>
+            </div>
+          </article>
+        ))}
       </div>
 
       {/* Main Filter & Search Toolbar */}
@@ -410,14 +493,58 @@ export default function Vendors() {
           />
         </div>
 
+        <label className="vendor-filter-control">
+          <MapPin size={14} />
+          <select
+            value={locationFilter}
+            onChange={(event) => setLocationFilter(event.target.value)}
+            aria-label="Filter vendors by location"
+          >
+            <option value="all">All Locations</option>
+            {locationOptions.map((location) => (
+              <option key={location} value={location}>{location}</option>
+            ))}
+          </select>
+        </label>
+
+        <label className="vendor-filter-control">
+          <span className="vendor-percent-icon">%</span>
+          <select
+            value={commissionFilter}
+            onChange={(event) => setCommissionFilter(event.target.value)}
+            aria-label="Filter vendors by commission"
+          >
+            <option value="all">All Commissions</option>
+            <option value="zero">0%</option>
+            <option value="under10">1%–10%</option>
+            <option value="over10">Over 10%</option>
+          </select>
+        </label>
+
+        <label className="vendor-filter-control">
+          <CalendarDays size={14} />
+          <select
+            value={joinedFilter}
+            onChange={(event) => setJoinedFilter(event.target.value)}
+            aria-label="Filter vendors by join date"
+          >
+            <option value="all">Joined: All Time</option>
+            <option value="7">Joined: Last 7 Days</option>
+            <option value="30">Joined: Last 30 Days</option>
+            <option value="90">Joined: Last 90 Days</option>
+          </select>
+        </label>
+
         <div className="vendor-actions-group">
           <button
             type="button"
-            className="primary-button"
+            className="vendor-refresh-button"
             onClick={() => setReload((current) => current + 1)}
             disabled={loading}
+            aria-label="Refresh vendors"
+            title="Refresh vendors"
           >
-            Refresh
+            <RefreshCw size={15} className={loading ? 'avd-spin' : ''} />
           </button>
 
           <button
@@ -432,21 +559,26 @@ export default function Vendors() {
             <Plus size={16} />
             <span>Create Vendor</span>
           </button>
-
-          <select
-            value={status}
-            onChange={(event) => setStatus(event.target.value)}
-            aria-label="Filter vendors by approval status"
-            className="vendor-status-select"
-          >
-            <option value="">All statuses</option>
-            {statuses.map((value) => (
-              <option key={value} value={value}>
-                {value.charAt(0).toUpperCase() + value.slice(1)}
-              </option>
-            ))}
-          </select>
         </div>
+      </div>
+
+      <div className="vendor-filter-tabs" role="group" aria-label="Filter vendors">
+        {[
+          { id: 'all', label: 'All Vendors', count: totalVendorCount },
+          { id: 'active', label: 'Active', count: activeVendorCount },
+          { id: 'review', label: 'In Review', count: inReviewVendorCount },
+          { id: 'inactive', label: 'Inactive', count: inactiveVendorCount },
+        ].map(({ id, label, count }) => (
+          <button
+            key={id}
+            type="button"
+            className={`vendor-filter-tab${vendorFilter === id ? ' active' : ''}`}
+            onClick={() => setVendorFilter(id)}
+            aria-pressed={vendorFilter === id}
+          >
+            {label} ({count})
+          </button>
+        ))}
       </div>
 
       {/* Main Table Card */}
@@ -459,10 +591,10 @@ export default function Vendors() {
 
         {loading ? (
           <div className="loading-state">Loading vendors…</div>
-        ) : items.length === 0 ? (
+        ) : visibleItems.length === 0 ? (
           <div className="empty-state">No vendors found.</div>
         ) : (
-          <div className="table-scroll">
+          <AdminTableWrapper className="table-scroll">
             <table className="data-table vendor-list-table">
               <thead>
                 <tr>
@@ -476,7 +608,7 @@ export default function Vendors() {
               </thead>
 
               <tbody>
-                {items.map((item) => (
+                {visibleItems.map((item) => (
                   <tr
                     key={item.id}
                     className="vendor-row-clickable"
@@ -489,7 +621,7 @@ export default function Vendors() {
                       }
                     }}
                   >
-                    <td className="td-business">
+                    <td className="td-business admin-name-cell">
                       <div className="vendor-profile">
                         {item.logo_url ? (
                           <img
@@ -508,10 +640,16 @@ export default function Vendors() {
                         )}
 
                         <div className="vendor-profile-text">
-                          <strong className="vendor-name">
+                          <strong
+                            className="vendor-name"
+                            title={item.business_name || 'Unnamed vendor'}
+                          >
                             {item.business_name || 'Unnamed vendor'}
                           </strong>
-                          <div className="vendor-subtitle">
+                          <div
+                            className="vendor-subtitle"
+                            title={item.slug || item.legal_name || '—'}
+                          >
                             {item.slug || item.legal_name || '—'}
                           </div>
                         </div>
@@ -522,16 +660,19 @@ export default function Vendors() {
                       <div className="vendor-contact-email">
                         {item.email || '—'}
                       </div>
-                      <div className="vendor-subtitle">
+                      <div
+                        className="vendor-subtitle"
+                        title={item.phone || 'No phone'}
+                      >
                         {item.phone || 'No phone'}
                       </div>
                     </td>
 
-                    <td className="td-location">
+                    <td className="td-location admin-name-cell">
                       {[item.city, item.state].filter(Boolean).join(', ') || '—'}
                     </td>
 
-                    <td className="td-commission">
+                    <td className="td-commission admin-number-cell">
                       <strong>{item.commission_rate ?? 0}%</strong>
                     </td>
 
@@ -540,7 +681,7 @@ export default function Vendors() {
                     </td>
 
                     <td
-                      className="td-account-actions"
+                      className="td-account-actions admin-actions-cell"
                       onClick={(event) => event.stopPropagation()}
                     >
                       <select
@@ -564,7 +705,7 @@ export default function Vendors() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminTableWrapper>
         )}
       </div>
 
@@ -638,12 +779,6 @@ function VendorDetailsPage({
 
   /* ============================================================
      PRODUCT STATUS FILTER
-
-     The existing products API currently returns `status: "active"`
-     for approved/live products. Vendor approval is displayed in the
-     UI as Approved, Pending, or Rejected without changing the
-     existing product `status` field. If the API later returns a
-     dedicated approval field, that field takes precedence.
   ============================================================ */
 
   const products = Array.isArray(details.products)
@@ -655,10 +790,6 @@ function VendorDetailsPage({
       .trim()
       .toLowerCase();
 
-    if (status === "draft" || status === "pending") {
-      return status;
-    }
-
     const dedicatedStatus =
       product?.approval_status ??
       product?.approvalStatus ??
@@ -669,10 +800,13 @@ function VendorDetailsPage({
       return String(dedicatedStatus).trim().toLowerCase();
     }
 
-    // Existing backend uses `active` for live/approved products.
     if (status === "active") return "approved";
 
     if (status === "rejected") return "rejected";
+
+    if (status === "draft" || status === "pending") {
+      return "pending";
+    }
 
     return status;
   };
@@ -738,14 +872,22 @@ function VendorDetailsPage({
     setProductApprovalError('');
   }
 
-  async function handleProductApproval(product, approvalStatus) {
+  async function handleProductApproval(
+    product,
+    approvalStatus,
+    rejectionReason
+  ) {
     if (!product?.id || productApprovalLoading) return;
 
     setProductApprovalLoading(true);
     setProductApprovalError('');
 
     try {
-      await updateProductApproval(product.id, approvalStatus);
+      await updateProductApproval(
+        product.id,
+        approvalStatus,
+        rejectionReason
+      );
       onRefresh();
     } catch (requestError) {
       setProductApprovalError(
@@ -1184,7 +1326,7 @@ function VendorDetailsPage({
 
                         {/* Product */}
 
-                        <td>
+                        <td className="admin-name-cell">
 
                           <div className="vendor-product-info">
 
@@ -1212,12 +1354,15 @@ function VendorDetailsPage({
 
                             <div>
 
-                              <strong>
+                              <strong title={product.name || 'Unnamed Product'}>
                                 {product.name ||
                                   "Unnamed Product"}
                               </strong>
 
-                              <div className="vendor-subtitle">
+                              <div
+                                className="vendor-subtitle"
+                                title={product.slug || product.id || "—"}
+                              >
                                 {product.slug ||
                                   product.id ||
                                   "—"}
@@ -1232,7 +1377,7 @@ function VendorDetailsPage({
 
                         {/* Price */}
 
-                        <td>
+                        <td className="admin-number-cell">
                           {product.price == null
                             ? "—"
                             : formatCurrency(
@@ -1243,7 +1388,7 @@ function VendorDetailsPage({
 
                         {/* Status */}
 
-                        <td>
+                        <td className="admin-status-cell">
 
                           <span
                             className={`vendor-product-status-text status-${String(
@@ -1258,7 +1403,7 @@ function VendorDetailsPage({
 
                         {/* Variants */}
 
-                        <td>
+                        <td className="admin-number-cell">
                           {product.variant_count ??
                             product.variants?.length ??
                             0}
@@ -1267,7 +1412,7 @@ function VendorDetailsPage({
 
                         {/* Stock */}
 
-                        <td>
+                        <td className="admin-number-cell">
                           {product.total_stock ?? 0}
                         </td>
 
@@ -1310,6 +1455,7 @@ function VendorDetailsPage({
 
           {selectedProduct && (
             <SelectedProductDetails
+              key={selectedProduct.id}
               product={selectedProduct}
               approvalStatus={getProductApprovalStatus(selectedProduct)}
               loading={productApprovalLoading}
@@ -1318,8 +1464,12 @@ function VendorDetailsPage({
               onApprove={() =>
                 handleProductApproval(selectedProduct, 'approved')
               }
-              onReject={() =>
-                handleProductApproval(selectedProduct, 'rejected')
+              onReject={(reason) =>
+                handleProductApproval(
+                  selectedProduct,
+                  'rejected',
+                  reason
+                )
               }
             />
           )}
@@ -1365,16 +1515,32 @@ function VendorDetailsPage({
                         }
                       >
 
-                        <td>
+                        <td className="admin-name-cell">
 
-                          <strong>
+                          <strong
+                            title={
+                              member.full_name ||
+                              member.profile?.full_name ||
+                              member.name ||
+                              "Team Member"
+                            }
+                          >
                             {member.full_name ||
                               member.profile?.full_name ||
                               member.name ||
                               "Team Member"}
                           </strong>
 
-                          <div className="vendor-subtitle">
+                          <div
+                            className="vendor-subtitle"
+                            title={
+                              member.email ||
+                              member.profile?.email ||
+                              member.profile?.phone ||
+                              member.user_id ||
+                              "—"
+                            }
+                          >
                             {member.email ||
                               member.profile?.email ||
                               member.profile?.phone ||
@@ -1391,7 +1557,7 @@ function VendorDetailsPage({
                             "—"}
                         </td>
 
-                        <td>
+                        <td className="admin-status-cell">
                           {member.is_active === false
                             ? "Inactive"
                             : "Active"}
@@ -1500,44 +1666,52 @@ function VendorDetailsPage({
                           }
                         >
 
-                          <td>
-                            <strong>
+                          <td className="admin-name-cell">
+                            <strong title={productName}>
                               {productName}
                             </strong>
                           </td>
 
-                          <td>
+                          <td
+                            className="admin-id-cell"
+                            title={
+                              order.order_number ||
+                              order.id ||
+                              item.order_id ||
+                              "—"
+                            }
+                          >
                             {order.order_number ||
                               order.id ||
                               item.order_id ||
                               "—"}
                           </td>
 
-                          <td>
+                          <td className="admin-name-cell" title={variantName}>
                             {variantName}
                           </td>
 
-                          <td>
+                          <td className="admin-number-cell">
                             {Number(
                               item.quantity || 0
                             )}
                           </td>
 
-                          <td>
+                          <td className="admin-number-cell">
                             {formatCurrency(
                               item.unit_price ??
                                 item.total_price
                             )}
                           </td>
 
-                          <td>
+                          <td className="admin-status-cell">
                             {item.status ||
                               order.delivery_status ||
                               order.status ||
                               "—"}
                           </td>
 
-                          <td>
+                          <td className="admin-status-cell">
                             {order.payment_status ||
                               "—"}
                           </td>
@@ -1593,6 +1767,10 @@ function SelectedProductDetails({
   onApprove,
   onReject,
 }) {
+  const [showRejectionForm, setShowRejectionForm] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState(
+    'Please add a product description and resubmit for approval.'
+  );
   const images = Array.isArray(product?.images)
     ? product.images
     : [];
@@ -1755,7 +1933,7 @@ function SelectedProductDetails({
         </div>
 
         {variants.length > 0 ? (
-          <div className="table-scroll">
+          <AdminTableWrapper className="table-scroll">
             <table className="data-table vendor-detail-table">
               <thead>
                 <tr>
@@ -1769,20 +1947,32 @@ function SelectedProductDetails({
               <tbody>
                 {variants.map((variant, index) => (
                   <tr key={variant?.id || variant?.sku || index}>
-                    <td>{variant?.name || variant?.title || '—'}</td>
-                    <td>{variant?.sku || '—'}</td>
-                    <td>
+                    <td
+                      className="admin-name-cell"
+                      title={variant?.name || variant?.title || '—'}
+                    >
+                      {variant?.name || variant?.title || '—'}
+                    </td>
+                    <td
+                      className="admin-id-cell"
+                      title={variant?.sku || '—'}
+                    >
+                      {variant?.sku || '—'}
+                    </td>
+                    <td className="admin-number-cell">
                       {variant?.price == null
                         ? '—'
                         : formatCurrency(variant.price)}
                     </td>
-                    <td>{variant?.stock_quantity ?? variant?.stock ?? 0}</td>
-                    <td>{variant?.status || '—'}</td>
+                    <td className="admin-number-cell">
+                      {variant?.stock_quantity ?? variant?.stock ?? 0}
+                    </td>
+                    <td className="admin-status-cell">{variant?.status || '—'}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminTableWrapper>
         ) : (
           <div className="vendor-empty-section">No variants found for this product.</div>
         )}
@@ -1792,27 +1982,73 @@ function SelectedProductDetails({
         <div className="vendor-product-approval-actions">
           <div>
             <strong>Pending Approval</strong>
-            <p>This product was submitted by the vendor and is waiting for admin approval.</p>
+            <p>
+              This product was submitted by the vendor and is waiting for admin
+              approval.
+            </p>
           </div>
 
-          <div className="vendor-product-approval-buttons">
-            <button
-              type="button"
-              className="vendor-product-reject-button"
-              onClick={onReject}
-              disabled={loading}
+          {showRejectionForm ? (
+            <form
+              className="vendor-product-rejection-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const reason = rejectionReason.trim();
+                if (reason) onReject(reason);
+              }}
             >
-              {loading ? 'Updating…' : 'Reject Product'}
-            </button>
-            <button
-              type="button"
-              className="vendor-product-approve-button"
-              onClick={onApprove}
-              disabled={loading}
-            >
-              {loading ? 'Updating…' : 'Approve Product'}
-            </button>
-          </div>
+              <label htmlFor="vendor-product-rejection-reason">
+                Message to vendor
+              </label>
+              <textarea
+                id="vendor-product-rejection-reason"
+                value={rejectionReason}
+                onChange={(event) =>
+                  setRejectionReason(event.target.value)
+                }
+                maxLength={1000}
+                rows={3}
+                required
+                disabled={loading}
+              />
+              <div className="vendor-product-rejection-actions">
+                <button
+                  type="button"
+                  className="vendor-product-reject-button"
+                  onClick={() => setShowRejectionForm(false)}
+                  disabled={loading}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="vendor-product-reject-button"
+                  disabled={loading || !rejectionReason.trim()}
+                >
+                  {loading ? 'Sending…' : 'Reject and notify vendor'}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="vendor-product-approval-buttons">
+              <button
+                type="button"
+                className="vendor-product-reject-button"
+                onClick={() => setShowRejectionForm(true)}
+                disabled={loading}
+              >
+                Request changes
+              </button>
+              <button
+                type="button"
+                className="vendor-product-approve-button"
+                onClick={onApprove}
+                disabled={loading}
+              >
+                {loading ? 'Updating…' : 'Approve Product'}
+              </button>
+            </div>
+          )}
         </div>
       )}
       </section>
@@ -2146,9 +2382,9 @@ function DetailTableCard({
 
       ) : (
 
-        <div className="table-scroll">
+        <AdminTableWrapper className="table-scroll">
           {children}
-        </div>
+        </AdminTableWrapper>
 
       )}
 
@@ -2643,10 +2879,10 @@ function VendorStyles() {
       .vendor-hero-content h2 {
         margin: 0;
         color: var(--brand-primary);
-        font-family: 'Playfair Display', Georgia, serif;
+        font-family: Georgia, "Times New Roman", serif;
         font-size: 26px;
-        font-weight: 700;
-        letter-spacing: -0.2px;
+        font-weight: 600;
+        letter-spacing: -0.025em;
         line-height: 1.25;
       }
 
@@ -2985,10 +3221,10 @@ function VendorStyles() {
         align-items: center;
         gap: 20px;
         padding: 24px 28px;
-        border: 1px solid #D8E7D4;
-        border-radius: 16px;
-        background: linear-gradient(135deg, #E6F1E3 0%, #EDF6EB 60%, #E2EFE0 100%);
-        box-shadow: 0 2px 10px rgba(18, 61, 43, 0.04);
+        border: 1px solid #e3e9e1;
+        border-radius: 15px;
+        background: #ffffff;
+        box-shadow: 0 4px 16px rgba(29, 65, 43, 0.035);
       }
 
       .vendor-details-identity {
@@ -3028,10 +3264,10 @@ function VendorStyles() {
       .vendor-details-hero h1 {
         margin: 0;
         color: var(--brand-primary);
-        font-family: 'Playfair Display', Georgia, serif;
+        font-family: Georgia, "Times New Roman", serif;
         font-size: 26px;
-        font-weight: 700;
-        letter-spacing: -0.2px;
+        font-weight: 600;
+        letter-spacing: -0.025em;
       }
 
       .vendor-details-hero p {
@@ -3168,11 +3404,9 @@ function VendorStyles() {
       .vendor-section-heading h2 {
         margin: 0;
         color: var(--brand-primary);
-        font-family: 'Playfair Display', Georgia, serif;
+        font-family: Georgia, "Times New Roman", serif;
         font-size: 18px;
-        font-weight: 700;
-      }
-        font-size: 17px;
+        font-weight: 600;
       }
 
       .vendor-section-heading p {
@@ -3879,6 +4113,44 @@ function VendorStyles() {
         display: flex;
         gap: 8px;
         flex-shrink: 0;
+      }
+
+      .vendor-product-rejection-form {
+        display: grid;
+        flex: 1 1 360px;
+        min-width: 260px;
+        gap: 8px;
+      }
+
+      .vendor-product-rejection-form label {
+        color: #6f5214;
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .vendor-product-rejection-form textarea {
+        width: 100%;
+        min-height: 72px;
+        box-sizing: border-box;
+        padding: 9px 10px;
+        border: 1px solid #e6d9b8;
+        border-radius: 8px;
+        color: #463816;
+        font: inherit;
+        font-size: 12px;
+        resize: vertical;
+      }
+
+      .vendor-product-rejection-form textarea:focus {
+        border-color: #b08a35;
+        outline: 2px solid rgba(176, 138, 53, 0.15);
+      }
+
+      .vendor-product-rejection-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 8px;
       }
 
       .vendor-product-approve-button,

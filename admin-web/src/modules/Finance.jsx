@@ -1,5 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, RefreshCw } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  ClipboardList,
+  Coins,
+  Download,
+  FileText,
+  Info,
+  Percent,
+  RefreshCw,
+  ShoppingCart,
+  Wallet,
+} from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import {
@@ -11,7 +22,6 @@ import {
   updateVendorBillStatus,
 } from '../services/adminService.js';
 import CalendarDatePicker from '../components/CalendarDatePicker.jsx';
-import { AyurvedicHeroBanner } from '../components/AyurvedicDoodles.jsx';
 
 const sections = [
   [
@@ -404,7 +414,7 @@ export default function Finance() {
     ? recordsState.items
     : emptyRecords;
   const total = recordsStateIsCurrent ? recordsState.total : 0;
-  const ledgerTotals = recordsStateIsCurrent
+  const sectionTotals = recordsStateIsCurrent
     ? recordsState.totals
     : null;
   const recordsLoading =
@@ -515,8 +525,14 @@ export default function Finance() {
     };
     getFinanceRecords(recordsSection, {
       ...recordsParams,
-      limit: section === 'vendor-ledger' ? 100 : pageSize,
-      offset: section === 'vendor-ledger' ? 0 : offset,
+      limit:
+        section === 'vendor-ledger' || section === 'vendor-payouts'
+          ? 100
+          : pageSize,
+      offset:
+        section === 'vendor-ledger' || section === 'vendor-payouts'
+          ? 0
+          : offset,
     })
       .then(async (result) => {
         if (!Array.isArray(result?.items)) {
@@ -530,7 +546,10 @@ export default function Finance() {
         }
 
         let resultItems = result.items;
-        if (section === 'vendor-ledger') {
+        if (
+          section === 'vendor-ledger' ||
+          section === 'vendor-payouts'
+        ) {
           resultItems = [...resultItems];
           while (active && resultItems.length < resultTotal) {
             const nextResult = await getFinanceRecords(recordsSection, {
@@ -545,12 +564,12 @@ export default function Finance() {
               nextTotal !== resultTotal
             ) {
               throw new Error(
-                'The vendor ledger changed or could not be read consistently. Refresh and try again.'
+                'The finance records changed or could not be read consistently. Refresh and try again.'
               );
             }
             if (nextResult.items.length === 0) {
               throw new Error(
-                'The vendor ledger did not return all matching records. Refresh and try again.'
+                'The finance records did not all load. Refresh and try again.'
               );
             }
 
@@ -560,14 +579,22 @@ export default function Finance() {
         if (!active) return;
 
         let resultTotals = null;
-        if (section === 'vendor-ledger') {
+        if (section === 'vendor-ledger' || section === 'vendor-payouts') {
           resultTotals = result.totals;
-          if (
-            !resultTotals ||
-            ['gross_sales', 'admin_commission', 'return_adjustments', 'vendor_payable']
+          if (section === 'vendor-ledger') {
+            if (
+              !resultTotals ||
+              ['gross_sales', 'admin_commission', 'return_adjustments', 'vendor_payable']
+                .some((field) => !Number.isFinite(Number(resultTotals[field])))
+            ) {
+              throw new Error('The vendor ledger totals are invalid.');
+            }
+          } else if (
+            resultTotals &&
+            ['gross_sales', 'admin_commission', 'return_adjustments', 'net_payout']
               .some((field) => !Number.isFinite(Number(resultTotals[field])))
           ) {
-            throw new Error('The vendor ledger totals are invalid.');
+            throw new Error('The vendor payout totals are invalid.');
           }
         }
 
@@ -1297,9 +1324,6 @@ export default function Finance() {
     }
   }
 
-  const pageNumber = Math.floor(offset / pageSize) + 1;
-  const pageCount = Math.max(1, Math.ceil(total / pageSize));
-
   return (
     <section className="module-page finance-page">
       <style>{`
@@ -1339,43 +1363,39 @@ export default function Finance() {
           font-size: 11px;
         }
 
+        .finance-page .finance-payout-guidance {
+          display: flex;
+          align-items: center;
+          gap: 9px;
+          margin: 0 16px 10px;
+          padding: 10px 12px;
+          border: 1px solid #e0e9dd;
+          border-radius: 10px;
+          color: #405447;
+          background: #f7faf5;
+          font-size: 11px;
+          line-height: 1.45;
+        }
+
+        .finance-page .finance-payout-guidance svg {
+          flex: 0 0 auto;
+          color: #2d7548;
+        }
+
+        .finance-page .finance-record-payout-button {
+          flex: 0 0 auto;
+          min-height: 38px;
+          white-space: nowrap;
+        }
+
         .finance-page .finance-ledger-summary {
           display: grid;
-          gap: 12px;
+          gap: 10px;
           margin: 0 16px 16px;
-          padding: 14px;
+          padding: 12px 14px;
           border: 1px solid var(--border);
           border-radius: 12px;
           background: #fbfcfa;
-        }
-
-        .finance-page .finance-ledger-summary-grid {
-          display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 10px;
-        }
-
-        .finance-page .finance-ledger-summary-card {
-          min-width: 0;
-          padding: 11px;
-          border: 1px solid var(--border-light);
-          border-radius: 9px;
-          background: #fff;
-        }
-
-        .finance-page .finance-ledger-summary-card span {
-          display: block;
-          color: var(--muted);
-          font-size: 10px;
-          font-weight: 650;
-        }
-
-        .finance-page .finance-ledger-summary-card strong {
-          display: block;
-          margin-top: 6px;
-          color: var(--brand-primary);
-          font-size: 15px;
-          overflow-wrap: anywhere;
         }
 
         .finance-page .finance-ledger-summary-actions {
@@ -1408,6 +1428,31 @@ export default function Finance() {
           background: #fff;
           font: inherit;
           font-size: 11px;
+        }
+
+        .finance-page .finance-payout-status {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          padding: 5px 10px;
+          border: 1px solid transparent;
+          border-radius: 999px;
+          font-size: 11px;
+          font-weight: 650;
+          line-height: 1.2;
+          white-space: nowrap;
+        }
+
+        .finance-page .finance-payout-status-paid {
+          border-color: #cfe5d4;
+          color: #17653b;
+          background: #e8f5ed;
+        }
+
+        .finance-page .finance-payout-status-unpaid {
+          border-color: #f0cccc;
+          color: #b42318;
+          background: #fff0f0;
         }
 
         .finance-page .finance-bill-status-error {
@@ -1584,6 +1629,104 @@ export default function Finance() {
           font-size: 12px;
         }
 
+        .finance-page .finance-hero {
+          position: relative;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 20px;
+          min-height: 154px;
+          margin-bottom: 16px;
+          padding: 24px 30px;
+          overflow: hidden;
+          border: 1px solid #d5e4d7;
+          border-radius: 18px;
+          color: #fff;
+          background:
+            radial-gradient(circle at 82% 45%, rgba(196, 226, 164, 0.24), transparent 28%),
+            linear-gradient(110deg, #163f2e 0%, #246244 55%, #3b8054 100%);
+          box-shadow: 0 8px 22px rgba(27, 62, 46, 0.1);
+        }
+
+        .finance-page .finance-hero-copy {
+          position: relative;
+          z-index: 1;
+          max-width: 650px;
+        }
+
+        .finance-page .finance-hero-eyebrow {
+          margin: 0 0 8px;
+          color: #d3e6c6;
+          font-size: 10px;
+          font-weight: 750;
+          letter-spacing: 0.15em;
+        }
+
+        .finance-page .finance-hero h1 {
+          margin: 0 0 7px;
+          color: #fff;
+          font-size: clamp(24px, 3vw, 32px);
+          line-height: 1.15;
+        }
+
+        .finance-page .finance-hero p {
+          max-width: 610px;
+          margin: 0;
+          color: rgba(255, 255, 255, 0.82);
+          font-size: 12px;
+          line-height: 1.6;
+        }
+
+        .finance-page .finance-hero-tools {
+          position: relative;
+          z-index: 1;
+          display: grid;
+          justify-items: end;
+          gap: 14px;
+          min-width: 150px;
+        }
+
+        .finance-page .finance-hero-live {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          padding: 7px 10px;
+          border: 1px solid rgba(255, 255, 255, 0.26);
+          border-radius: 999px;
+          color: #f4f8ef;
+          background: rgba(255, 255, 255, 0.1);
+          font-size: 10px;
+          font-weight: 650;
+          white-space: nowrap;
+        }
+
+        .finance-page .finance-hero-live::before {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: #b7df86;
+          content: '';
+        }
+
+        .finance-page .finance-refresh-button {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          padding: 8px 12px;
+          border: 1px solid rgba(255, 255, 255, 0.34);
+          border-radius: 9px;
+          color: #fff;
+          background: rgba(12, 40, 27, 0.2);
+          font: inherit;
+          font-size: 11px;
+          font-weight: 650;
+          cursor: pointer;
+        }
+
+        .finance-page .finance-refresh-button:hover {
+          background: rgba(12, 40, 27, 0.38);
+        }
+
         .finance-page .finance-tabs {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1592,13 +1735,12 @@ export default function Finance() {
         }
 
         .finance-page .finance-tabs button {
-          display: grid;
-          align-content: center;
-          justify-items: start;
-          gap: 5px;
+          display: flex;
+          align-items: center;
+          gap: 13px;
           min-width: 0;
-          min-height: 76px;
-          padding: 13px 16px;
+          min-height: 68px;
+          padding: 11px 15px;
           border: 1px solid var(--border);
           border-radius: 14px;
           color: var(--brand-primary);
@@ -1615,12 +1757,30 @@ export default function Finance() {
           box-shadow: var(--shadow-xs);
         }
 
-        .finance-page .finance-tabs button > span {
+        .finance-page .finance-tab-icon {
+          display: grid;
+          flex: 0 0 42px;
+          width: 42px;
+          height: 42px;
+          place-items: center;
+          border-radius: 12px;
+          color: var(--brand-primary);
+          background: #edf4ed;
+        }
+
+        .finance-page .finance-tab-copy {
+          display: grid;
+          gap: 5px;
+          min-width: 0;
+          text-align: left;
+        }
+
+        .finance-page .finance-tab-copy > span {
           font-size: 14px;
           font-weight: 750;
         }
 
-        .finance-page .finance-tabs button > small {
+        .finance-page .finance-tab-copy > small {
           color: var(--muted);
           font-size: 11px;
           font-weight: 500;
@@ -1629,12 +1789,95 @@ export default function Finance() {
         .finance-page .finance-tabs button[aria-selected="true"] {
           border-color: var(--brand-primary);
           color: #fff;
-          background: var(--brand-primary);
+          background: linear-gradient(110deg, #0c5d36 0%, #064b2e 100%);
           box-shadow: 0 5px 14px rgba(27, 62, 46, 0.16);
         }
 
-        .finance-page .finance-tabs button[aria-selected="true"] > small {
+        .finance-page .finance-tabs button[aria-selected="true"] > .finance-tab-icon {
+          color: #fff;
+          background: rgba(255, 255, 255, 0.16);
+        }
+
+        .finance-page .finance-tabs button[aria-selected="true"] .finance-tab-copy > small {
           color: rgba(255, 255, 255, 0.78);
+        }
+
+        .finance-page .finance-overview-cards {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 12px;
+          margin: 16px;
+        }
+
+        .finance-page .finance-overview-card {
+          display: grid;
+          grid-template-columns: 48px minmax(0, 1fr);
+          align-items: center;
+          gap: 12px;
+          min-width: 0;
+          min-height: 70px;
+          padding: 11px 14px;
+          border: 1px solid transparent;
+          border-radius: 12px;
+          box-shadow: 0 3px 9px rgba(34, 52, 39, 0.07);
+        }
+
+        .finance-page .finance-overview-card-icon {
+          display: grid;
+          width: 46px;
+          height: 46px;
+          place-items: center;
+          border-radius: 50%;
+          color: #16832f;
+          background: rgba(255, 255, 255, 0.72);
+        }
+
+        .finance-page .finance-overview-card:nth-child(1) {
+          border-color: #dcedd9;
+          background: linear-gradient(115deg, #f3fbef, #e1f3df);
+        }
+
+        .finance-page .finance-overview-card:nth-child(2) .finance-overview-card-icon {
+          color: #d99100;
+        }
+
+        .finance-page .finance-overview-card:nth-child(2) {
+          border-color: #f0e2c3;
+          background: linear-gradient(115deg, #fffaf0, #fff0cf);
+        }
+
+        .finance-page .finance-overview-card:nth-child(3) .finance-overview-card-icon {
+          color: #1683ef;
+        }
+
+        .finance-page .finance-overview-card:nth-child(3) {
+          border-color: #d9eafa;
+          background: linear-gradient(115deg, #f2f9ff, #dff1fc);
+        }
+
+        .finance-page .finance-overview-card:nth-child(4) .finance-overview-card-icon {
+          color: #9c3cf0;
+        }
+
+        .finance-page .finance-overview-card:nth-child(4) {
+          border-color: #eadcf5;
+          background: linear-gradient(115deg, #fcf5ff, #f1e4fa);
+        }
+
+        .finance-page .finance-overview-card > div > span {
+          display: block;
+          color: #364439;
+          font-size: 11px;
+          font-weight: 750;
+        }
+
+        .finance-page .finance-overview-card strong {
+          display: block;
+          margin-top: 4px;
+          color: #17241b;
+          font-size: 19px;
+          font-weight: 800;
+          overflow-wrap: anywhere;
         }
 
         .finance-page .finance-filters {
@@ -1959,42 +2202,212 @@ export default function Finance() {
           text-align: right;
         }
 
+        .finance-page .finance-ledger-table {
+          width: 100%;
+          min-width: 850px;
+          table-layout: fixed;
+          border-collapse: separate;
+          border-spacing: 0;
+          font-size: 11px;
+        }
+
+        .finance-page .finance-ledger-table-scroll {
+          max-height: 540px;
+          overflow: auto;
+          scrollbar-color: #9caf98 #edf2eb;
+          scrollbar-width: thin;
+        }
+
+        .finance-page .finance-ledger-table-scroll::-webkit-scrollbar {
+          width: 9px;
+          height: 9px;
+        }
+
+        .finance-page .finance-ledger-table-scroll::-webkit-scrollbar-track {
+          border-radius: 8px;
+          background: #edf2eb;
+        }
+
+        .finance-page .finance-ledger-table-scroll::-webkit-scrollbar-thumb {
+          border: 2px solid #edf2eb;
+          border-radius: 8px;
+          background: #9caf98;
+        }
+
+        .finance-page .finance-payouts-table {
+          width: 100%;
+          min-width: 1270px;
+          table-layout: fixed;
+          border-collapse: separate;
+          border-spacing: 0;
+          font-size: 12px;
+        }
+
+        .finance-page .finance-payouts-table thead th {
+          position: sticky;
+          z-index: 2;
+          top: 0;
+          padding: 12px 11px;
+          border-bottom: 1px solid #dce8d4;
+          color: #284833;
+          background: #eaf3e4;
+          font-size: 10px;
+          line-height: 1.3;
+          white-space: normal;
+        }
+
+        .finance-page .finance-payouts-table tbody td {
+          max-width: none;
+          padding: 13px 11px;
+          color: #28382f;
+          font-size: 12px;
+          line-height: 1.35;
+          overflow-wrap: normal;
+          white-space: nowrap;
+        }
+
+        .finance-page .finance-payouts-table th:nth-child(1) { width: 9%; }
+        .finance-page .finance-payouts-table th:nth-child(2) { width: 10%; }
+        .finance-page .finance-payouts-table th:nth-child(3) { width: 12%; }
+        .finance-page .finance-payouts-table th:nth-child(4) { width: 12%; }
+        .finance-page .finance-payouts-table th:nth-child(5) { width: 7%; }
+        .finance-page .finance-payouts-table th:nth-child(6) { width: 10%; }
+        .finance-page .finance-payouts-table th:nth-child(7) { width: 11%; }
+        .finance-page .finance-payouts-table th:nth-child(8) { width: 11%; }
+        .finance-page .finance-payouts-table th:nth-child(9) { width: 10%; }
+        .finance-page .finance-payouts-table th:nth-child(10) { width: 8%; }
+
+        .finance-page .finance-payouts-table tbody td:nth-child(5),
+        .finance-page .finance-payouts-table tbody td:nth-child(n + 6):nth-child(-n + 9) {
+          text-align: right;
+          font-variant-numeric: tabular-nums;
+        }
+
+        .finance-page .finance-payouts-table .finance-payout-link {
+          display: inline-block;
+          white-space: nowrap;
+        }
+
+        .finance-page .finance-ledger-table thead th {
+          position: sticky;
+          z-index: 2;
+          top: 0;
+          padding: 10px 8px;
+          border-bottom: 1px solid #dce8d4;
+          color: #284833;
+          background: #eaf3e4;
+          font-size: 10px;
+          font-weight: 750;
+          letter-spacing: 0.035em;
+          line-height: 1.25;
+          white-space: normal;
+        }
+
+        .finance-page .finance-ledger-table thead th:first-child {
+          border-top-left-radius: 9px;
+        }
+
+        .finance-page .finance-ledger-table thead th:last-child {
+          border-top-right-radius: 9px;
+        }
+
+        .finance-page .finance-ledger-table th:nth-child(1) { width: 11%; }
+        .finance-page .finance-ledger-table th:nth-child(2) { width: 8%; }
+        .finance-page .finance-ledger-table th:nth-child(3) { width: 15%; }
+        .finance-page .finance-ledger-table th:nth-child(4) { width: 11%; }
+        .finance-page .finance-ledger-table th:nth-child(5) { width: 6%; }
+        .finance-page .finance-ledger-table th:nth-child(6) { width: 14%; }
+        .finance-page .finance-ledger-table th:nth-child(7) { width: 7%; }
+        .finance-page .finance-ledger-table th:nth-child(8) { width: 8%; }
+        .finance-page .finance-ledger-table th:nth-child(9) { width: 7%; }
+        .finance-page .finance-ledger-table th:nth-child(10) { width: 7%; }
+        .finance-page .finance-ledger-table th:nth-child(11) { width: 6%; }
+
+        .finance-page .finance-ledger-table tbody td,
+        .finance-page .finance-ledger-table tfoot td,
+        .finance-page .finance-ledger-table tfoot th {
+          padding: 9px 8px;
+          border-bottom: 1px solid #edf1eb;
+          color: #28382f;
+          font-size: 11px;
+          line-height: 1.3;
+          vertical-align: middle;
+        }
+
+        .finance-page .finance-ledger-table tbody td {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .finance-page .finance-ledger-table tbody tr:hover {
+          background: #f7faf5;
+        }
+
+        .finance-page .finance-ledger-table tbody td:nth-child(9),
+        .finance-page .finance-ledger-table tbody td:nth-child(10),
+        .finance-page .finance-ledger-table tbody td:nth-child(11),
+        .finance-page .finance-ledger-table tfoot td {
+          text-align: right;
+          font-variant-numeric: tabular-nums;
+        }
+
+        .finance-page .finance-ledger-table .finance-ledger-pill {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          max-width: 100%;
+          min-height: 17px;
+          padding: 2px 7px;
+          overflow: hidden;
+          border: 1px solid transparent;
+          border-radius: 999px;
+          font-size: 10px;
+          font-weight: 650;
+          line-height: 1.1;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .finance-page .finance-ledger-pill-entry-sale,
+        .finance-page .finance-ledger-pill-status-delivered,
+        .finance-page .finance-ledger-pill-status-completed {
+          border-color: #b8dfb8;
+          color: #246236;
+          background: #e8f6e8;
+        }
+
+        .finance-page .finance-ledger-pill-entry-return,
+        .finance-page .finance-ledger-pill-status-returned,
+        .finance-page .finance-ledger-pill-status-cancelled {
+          border-color: #efd0c4;
+          color: #8d503d;
+          background: #fff1eb;
+        }
+
+        .finance-page .finance-ledger-pill-entry-exchange,
+        .finance-page .finance-ledger-pill-billing {
+          border-color: #cbd9ed;
+          color: #3d5d86;
+          background: #edf4ff;
+        }
+
+        .finance-page .finance-ledger-total-row th,
+        .finance-page .finance-ledger-total-row td {
+          padding-top: 9px;
+          padding-bottom: 9px;
+          border-top: 1px solid #d9e5d4;
+          border-bottom: 0;
+          background: #f0f6ec;
+          font-size: 9px;
+        }
+
         .finance-page .finance-records-error {
           margin: 16px;
         }
 
-        .finance-page .finance-pagination {
-          display: flex;
-          align-items: center;
-          justify-content: flex-end;
-          gap: 9px;
-          padding: 12px 16px;
-          border-top: 1px solid var(--border-light);
-        }
-
-        .finance-page .finance-pagination span {
-          color: var(--muted);
-          font-size: 11px;
-        }
-
-        .finance-page .finance-pagination button {
-          min-height: 34px;
-          padding: 0 10px;
-          border: 1px solid var(--border);
-          border-radius: 8px;
-          color: var(--brand-primary);
-          background: #fff;
-          font: inherit;
-          font-size: 11px;
-          font-weight: 650;
-        }
-
-        .finance-page .finance-pagination button:disabled {
-          opacity: 0.5;
-        }
-
         @media (max-width: 1050px) {
-          .finance-page .finance-ledger-summary-grid {
+          .finance-page .finance-overview-cards {
             grid-template-columns: repeat(2, minmax(0, 1fr));
           }
         }
@@ -2015,6 +2428,41 @@ export default function Finance() {
           .finance-page .finance-tabs button {
             min-height: 70px;
             padding: 11px 12px;
+          }
+
+          .finance-page .finance-hero {
+            align-items: flex-start;
+            min-height: 0;
+            padding: 20px;
+          }
+
+          .finance-page .finance-hero-tools {
+            min-width: 0;
+          }
+
+          .finance-page .finance-hero-live {
+            display: none;
+          }
+
+          .finance-page .finance-overview-cards {
+            gap: 8px;
+            margin: 12px;
+          }
+
+          .finance-page .finance-overview-card {
+            grid-template-columns: 30px minmax(0, 1fr);
+            gap: 8px;
+            min-height: 72px;
+            padding: 10px;
+          }
+
+          .finance-page .finance-overview-card-icon {
+            width: 30px;
+            height: 30px;
+          }
+
+          .finance-page .finance-overview-card strong {
+            font-size: 14px;
           }
 
           .finance-page .finance-bill-meta {
@@ -2039,28 +2487,40 @@ export default function Finance() {
             align-items: flex-start;
             flex-direction: column;
           }
+
+          .finance-page .finance-payout-guidance {
+            align-items: flex-start;
+          }
+
+          .finance-page .finance-record-payout-button {
+            width: 100%;
+          }
         }
 
       `}</style>
 
-      <AyurvedicHeroBanner
-        eyebrow="AUMVEDA REVENUE & TRANSACTIONS"
-        title="Finance Overview"
-        description="Review vendor sales, completed returns and exchanges, admin commission, and payable bills from live finance records."
-        badgeText="Live financial data"
-        doodle="leaf"
-      >
-        <button
-          type="button"
-          className="finance-refresh-button"
-          onClick={() => setReload((current) => current + 1)}
-          disabled={recordsLoading}
-          aria-label="Refresh finance records"
-        >
-          <RefreshCw size={13} />
-          Refresh
-        </button>
-      </AyurvedicHeroBanner>
+      <header className="finance-hero">
+        <div className="finance-hero-copy">
+          <div className="finance-hero-eyebrow">AUMVEDA REVENUE &amp; TRANSACTIONS</div>
+          <h1>Finance Overview</h1>
+          <p>
+            Review vendor sales, completed returns and exchanges, admin
+            commission, and payable bills from live finance records.
+          </p>
+        </div>
+        <div className="finance-hero-tools">
+          <button
+            type="button"
+            className="finance-refresh-button"
+            onClick={() => setReload((current) => current + 1)}
+            disabled={recordsLoading}
+            aria-label="Refresh finance records"
+          >
+            <RefreshCw size={13} />
+            Refresh
+          </button>
+        </div>
+      </header>
 
       <div className="module-card">
         <div className="finance-tabs" role="tablist" aria-label="Finance records">
@@ -2080,42 +2540,50 @@ export default function Finance() {
                 }
               }}
             >
-              <span>{label}</span>
-              <small>{description}</small>
+              <span className="finance-tab-icon">
+                {value === 'vendor-ledger'
+                  ? <ClipboardList size={19} />
+                  : <Coins size={19} />}
+              </span>
+              <span className="finance-tab-copy">
+                <span>{label}</span>
+                <small>{description}</small>
+              </span>
             </button>
           ))}
         </div>
 
-        {section === 'vendor-payouts' && (
-          <div className="finance-payout-actions">
-            <span>
-              Generated bills show the payable after commission and return adjustments.
-              Update a bill’s paid status here, or open a row for its order details.
-            </span>
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={() => {
-                if (payoutFormOpen) {
-                  closePayoutForm();
-                } else {
-                  setPayoutFormOpen(true);
-                  setPayoutVendorState({
-                    queryKey: '',
-                    items: [],
-                    error: '',
-                  });
-                  setPayoutSubmitError('');
-                  setPayoutSubmitMessage('');
-                }
-              }}
-            >
-              {payoutFormOpen
-                ? 'Cancel'
-                : 'Record completed payout'}
-            </button>
-          </div>
-        )}
+        <div className="finance-overview-cards" aria-label="Finance totals">
+          {(
+            section === 'vendor-ledger'
+              ? [
+                ['Gross sales', sectionTotals?.gross_sales, ShoppingCart],
+                ['Admin commission', sectionTotals?.admin_commission, Percent],
+                ['Return adjustments', sectionTotals?.return_adjustments, RefreshCw],
+                ['Final vendor payable', sectionTotals?.vendor_payable, Wallet],
+                ]
+              : [
+                ['Gross sales', sectionTotals?.gross_sales, ShoppingCart],
+                ['Admin commission', sectionTotals?.admin_commission, Percent],
+                ['Return adjustments', sectionTotals?.return_adjustments, RefreshCw],
+                ['Net payout', sectionTotals?.net_payout, Wallet],
+                ]
+          ).map(([label, amount, Icon]) => (
+            <article className="finance-overview-card" key={label}>
+              <span className="finance-overview-card-icon">
+                <Icon size={18} />
+              </span>
+              <div>
+                <span>{label}</span>
+                <strong>
+                  {recordsLoading || invalidDateRange || !sectionTotals
+                    ? '—'
+                    : formatInr(amount)}
+                </strong>
+              </div>
+            </article>
+          ))}
+        </div>
 
         {section === 'vendor-payouts' &&
           billFeedback.type === 'success' && (
@@ -2497,31 +2965,45 @@ export default function Finance() {
           >
             Clear filters
           </button>
+          {section === 'vendor-payouts' && (
+            <button
+              type="button"
+              className="primary-button finance-record-payout-button"
+              onClick={() => {
+                if (payoutFormOpen) {
+                  closePayoutForm();
+                } else {
+                  setPayoutFormOpen(true);
+                  setPayoutVendorState({
+                    queryKey: '',
+                    items: [],
+                    error: '',
+                  });
+                  setPayoutSubmitError('');
+                  setPayoutSubmitMessage('');
+                }
+              }}
+            >
+              {payoutFormOpen
+                ? 'Cancel'
+                : 'Record completed payout'}
+            </button>
+          )}
         </div>
+
+        {section === 'vendor-payouts' && (
+          <div className="finance-payout-guidance" role="note">
+            <Info size={15} />
+            <span>
+              Generated bills show the payable after commission and return
+              adjustments. Update a bill’s paid status here, or open a row for
+              its order details.
+            </span>
+          </div>
+        )}
 
         {section === 'vendor-ledger' && (
           <div className="finance-ledger-summary">
-            <div className="finance-ledger-summary-grid">
-              {[
-                ['Gross sales', ledgerTotals?.gross_sales],
-                ['Admin commission', ledgerTotals?.admin_commission],
-                ['Return adjustments', ledgerTotals?.return_adjustments],
-                ['Final vendor payable', ledgerTotals?.vendor_payable],
-              ].map(([label, amount]) => (
-                <article
-                  className="finance-ledger-summary-card"
-                  key={label}
-                >
-                  <span>{label}</span>
-                  <strong>
-                    {recordsLoading || invalidDateRange
-                      ? '—'
-                      : formatInr(amount)}
-                  </strong>
-                </article>
-              ))}
-            </div>
-
             <div className="finance-ledger-summary-actions">
               <span>
                 Only completed returns reduce payable by the vendor’s share;
@@ -2582,9 +3064,10 @@ export default function Finance() {
           <>
             <div className="finance-tools">
               <span>
-                {section === 'vendor-ledger'
+                {section === 'vendor-ledger' ||
+                section === 'vendor-payouts'
                   ? `Showing ${filteredItems.length} of ${total.toLocaleString('en-IN')} records`
-                  : `Showing ${filteredItems.length} of ${items.length} records on this page · ${total.toLocaleString('en-IN')} total`}
+                  : `Showing ${filteredItems.length} of ${items.length} records`}
               </span>
 
               <button
@@ -2623,8 +3106,12 @@ export default function Finance() {
                   : 'No records on this page match the selected filters.'}
               </div>
             ) : (
-              <div className="table-scroll">
-                <table className="data-table">
+              <div
+                className={`table-scroll${section === 'vendor-ledger' || section === 'vendor-payouts' ? ' finance-ledger-table-scroll' : ''}`}
+              >
+                <table
+                  className={`data-table${section === 'vendor-ledger' ? ' finance-ledger-table' : section === 'vendor-payouts' ? ' finance-payouts-table' : ''}`}
+                >
                   <thead>
                     <tr>
                       {columns.map((column) => (
@@ -2638,7 +3125,26 @@ export default function Finance() {
                       <tr key={item.id ?? `${section}-${offset + index}`}>
                         {columns.map((column) => (
                           <td key={column}>
-                            {section === 'vendor-payouts' &&
+                            {section === 'vendor-ledger' &&
+                            column === 'entry_type' ? (
+                              <span
+                                className={`finance-ledger-pill finance-ledger-pill-entry-${item.entry_type === 'sale' ? 'sale' : item.entry_type === 'return' ? 'return' : 'exchange'}`}
+                              >
+                                {formatValue(item[column], column)}
+                              </span>
+                            ) : section === 'vendor-ledger' &&
+                              column === 'status' ? (
+                              <span
+                                className={`finance-ledger-pill finance-ledger-pill-status-${String(item.status || '').toLowerCase().replace(/[^a-z0-9-]/g, '-')}`}
+                              >
+                                {formatValue(item[column], column)}
+                              </span>
+                            ) : section === 'vendor-ledger' &&
+                              column === 'billing_status' ? (
+                              <span className="finance-ledger-pill finance-ledger-pill-billing">
+                                {formatValue(item[column], column)}
+                              </span>
+                            ) : section === 'vendor-payouts' &&
                             column === 'payout_id' ? (
                               <button
                                 type="button"
@@ -2654,15 +3160,11 @@ export default function Finance() {
                               >
                                 {item[column]}
                               </button>
-                            ) : column === 'settlement_period' ? (
-                              formatSettlementPeriod(item)
-                            ) : (
-                              section === 'vendor-payouts' &&
+                            ) : section === 'vendor-payouts' &&
                               column === 'status' &&
-                              item.record_type === 'bill'
-                            ) ? (
+                              item.record_type === 'bill' ? (
                               <select
-                                className="finance-bill-status"
+                                className={`finance-bill-status finance-payout-status finance-payout-status-${String(item.status || '').toLowerCase()}`}
                                 value={item.status}
                                 aria-label={`Payment status for ${item.payout_id}`}
                                 disabled={
@@ -2678,6 +3180,15 @@ export default function Finance() {
                                 <option value="unpaid">Unpaid</option>
                                 <option value="paid">Paid</option>
                               </select>
+                            ) : section === 'vendor-payouts' &&
+                              column === 'status' ? (
+                              <span
+                                className={`finance-payout-status finance-payout-status-${String(item.status || '').toLowerCase()}`}
+                              >
+                                {formatValue(item[column], column)}
+                              </span>
+                            ) : column === 'settlement_period' ? (
+                              formatSettlementPeriod(item)
                             ) : (
                               formatValue(item[column], column)
                             )}
@@ -2690,8 +3201,8 @@ export default function Finance() {
                     <tfoot>
                       <tr className="finance-ledger-total-row">
                         <th scope="row" colSpan={9}>Total</th>
-                        <td>{formatInr(ledgerTotals?.admin_commission)}</td>
-                        <td>{formatInr(ledgerTotals?.vendor_payable)}</td>
+                        <td>{formatInr(sectionTotals?.admin_commission)}</td>
+                        <td>{formatInr(sectionTotals?.vendor_payable)}</td>
                       </tr>
                     </tfoot>
                   )}
@@ -2699,29 +3210,6 @@ export default function Finance() {
               </div>
             )}
 
-            {section === 'vendor-payouts' && (
-              <div className="finance-pagination">
-                <button
-                  type="button"
-                  disabled={offset === 0 || recordsLoading}
-                  onClick={() =>
-                    setOffset((current) => Math.max(0, current - pageSize))
-                  }
-                >
-                  Previous
-                </button>
-                <span>
-                  Page {pageNumber} of {pageCount}
-                </span>
-                <button
-                  type="button"
-                  disabled={offset + pageSize >= total || recordsLoading}
-                  onClick={() => setOffset((current) => current + pageSize)}
-                >
-                  Next
-                </button>
-              </div>
-            )}
           </>
         )}
       </div>

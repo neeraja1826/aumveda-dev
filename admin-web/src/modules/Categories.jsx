@@ -1,6 +1,17 @@
 
 import { useEffect, useMemo, useState } from 'react';
-import { FolderTree, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import {
+  CirclePause,
+  FolderTree,
+  Layers3,
+  Leaf,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Tags,
+  Trash2,
+} from 'lucide-react';
 import {
   createCategory,
   getResource,
@@ -11,6 +22,7 @@ import {
 import Pagination, {
   ADMIN_LIST_PAGE_SIZE,
 } from '../components/Pagination.jsx';
+import AdminTableWrapper from '../components/AdminTableWrapper.jsx';
 
 function makeSlug(value) {
   return value
@@ -42,6 +54,8 @@ export default function Categories() {
   const [editingId, setEditingId] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('sort_order');
   const [currentPage, setCurrentPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -84,14 +98,27 @@ export default function Categories() {
   const visibleItems = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    if (!query) return items;
+    return items
+      .filter((item) => {
+        const matchesSearch = !query ||
+          [item.name, item.slug, item.description]
+            .filter(Boolean)
+            .some((value) => value.toLowerCase().includes(query));
+        const matchesStatus = statusFilter === 'all' ||
+          (statusFilter === 'active' ? Boolean(item.is_active) : !item.is_active);
 
-    return items.filter((item) =>
-      [item.name, item.slug, item.description]
-        .filter(Boolean)
-        .some((value) => value.toLowerCase().includes(query))
-    );
-  }, [items, search]);
+        return matchesSearch && matchesStatus;
+      })
+      .sort((first, second) => {
+        if (sortBy === 'name') {
+          return String(first.name || '').localeCompare(
+            String(second.name || '')
+          );
+        }
+
+        return Number(first.sort_order ?? 0) - Number(second.sort_order ?? 0);
+      });
+  }, [items, search, sortBy, statusFilter]);
 
   const categoryPageCount = Math.max(
     1,
@@ -262,30 +289,33 @@ async function handleDeleteCategory(category) {
   const parentOptions = items.filter(
     (item) => item.id !== editingId
   );
+  const activeCategoryCount = items.filter(
+    (item) => Boolean(item.is_active)
+  ).length;
+  const categoryStats = [
+    { label: 'Total Categories', value: items.length, Icon: Layers3, tone: 'green' },
+    { label: 'Active Categories', value: activeCategoryCount, Icon: Leaf, tone: 'sage' },
+    { label: 'Inactive Categories', value: items.length - activeCategoryCount, Icon: CirclePause, tone: 'gold' },
+    { label: 'Total Collections', value: items.length, Icon: Tags, tone: 'purple' },
+  ];
 
   return (
     <section className="module-page categories-page">
-      {/* Hero Banner */}
-      <div className="category-hero-card">
-        <div className="category-hero-content">
-          <span className="category-hero-tag">AUMVEDA BOTANICAL TAXONOMY</span>
-          <h2>Categories &amp; Ayurvedic Collections</h2>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <div className="category-hero-badge">
-            <span className="category-pulse-dot" />
-            <span>{items.length} Collections</span>
-          </div>
-          <button
-            type="button"
-            className="primary-button"
-            onClick={() => setReload((current) => current + 1)}
-            disabled={loading}
+      <div className="category-stats-grid">
+        {categoryStats.map(({ label, value, Icon, tone }) => (
+          <article
+            className={`category-stat-card category-stat-card--${tone}`}
+            key={label}
           >
-            Refresh
-          </button>
-        </div>
+            <span className="category-stat-icon">
+              <Icon size={19} strokeWidth={1.9} />
+            </span>
+            <div>
+              <span>{label}</span>
+              <strong>{value.toLocaleString('en-IN')}</strong>
+            </div>
+          </article>
+        ))}
       </div>
 
       {/* Toolbar */}
@@ -303,6 +333,48 @@ async function handleDeleteCategory(category) {
             aria-label="Search categories"
           />
         </div>
+
+        <label className="category-filter-field">
+          <span>Status</span>
+          <select
+            value={statusFilter}
+            onChange={(event) => {
+              setStatusFilter(event.target.value);
+              setCurrentPage(0);
+            }}
+            aria-label="Filter categories by status"
+          >
+            <option value="all">All Status</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+        </label>
+
+        <label className="category-filter-field">
+          <span>Sort by</span>
+          <select
+            value={sortBy}
+            onChange={(event) => {
+              setSortBy(event.target.value);
+              setCurrentPage(0);
+            }}
+            aria-label="Sort categories"
+          >
+            <option value="sort_order">Sort Order</option>
+            <option value="name">Name</option>
+          </select>
+        </label>
+
+        <button
+          type="button"
+          className="category-refresh-button"
+          onClick={() => setReload((current) => current + 1)}
+          disabled={loading}
+          aria-label="Refresh categories"
+          title="Refresh categories"
+        >
+          <RefreshCw size={15} className={loading ? 'avd-spin' : ''} />
+        </button>
 
         <button
           type="button"
@@ -344,7 +416,7 @@ async function handleDeleteCategory(category) {
               : 'No categories found.'}
           </div>
         ) : (
-          <div className="table-scroll">
+          <AdminTableWrapper className="table-scroll">
             <table className="data-table category-data-table">
               <thead>
                 <tr>
@@ -395,7 +467,7 @@ async function handleDeleteCategory(category) {
                           aria-label={`Select ${item.name || 'category'}`}
                         />
                       </td>
-                      <td className="td-category">
+                      <td className="td-category admin-name-cell">
                         <div className="category-name-cell">
                           {item.image_url ? (
                             <img
@@ -411,7 +483,10 @@ async function handleDeleteCategory(category) {
                           )}
 
                           <div className="category-text-meta">
-                            <strong className="category-title">
+                            <strong
+                              className="category-title"
+                              title={item.name || '—'}
+                            >
                               {item.name || '—'}
                             </strong>
                             {item.description && (
@@ -423,15 +498,21 @@ async function handleDeleteCategory(category) {
                         </div>
                       </td>
 
-                      <td className="td-slug">
-                        <span className="category-slug-badge">
+                      <td className="td-slug admin-id-cell">
+                        <span
+                          className="category-slug-badge"
+                          title={item.slug || '—'}
+                        >
                           {item.slug || '—'}
                         </span>
                       </td>
 
-                      <td className="td-parent">
+                      <td className="td-parent admin-name-cell">
                         {parent ? (
-                          <span className="category-parent-pill">
+                          <span
+                            className="category-parent-pill"
+                            title={parent.name}
+                          >
                             {parent.name}
                           </span>
                         ) : (
@@ -439,7 +520,7 @@ async function handleDeleteCategory(category) {
                         )}
                       </td>
 
-                      <td className="td-sort">
+                      <td className="td-sort admin-number-cell">
                         <input
                           className="category-sort-input"
                           type="number"
@@ -468,7 +549,7 @@ async function handleDeleteCategory(category) {
                         />
                       </td>
 
-                      <td className="td-status">
+                      <td className="td-status admin-status-cell">
                         <select
                           className={`category-status-select status-${
                             item.is_active ? 'active' : 'inactive'
@@ -490,7 +571,7 @@ async function handleDeleteCategory(category) {
                         </select>
                       </td>
 
-                      <td className="td-actions">
+                      <td className="td-actions admin-actions-cell">
                         <div className="category-row-actions">
                           <button
                             type="button"
@@ -517,16 +598,17 @@ async function handleDeleteCategory(category) {
                 })}
               </tbody>
             </table>
-          </div>
+          </AdminTableWrapper>
         )}
-        <Pagination
-          totalItems={visibleItems.length}
-          currentPage={categoryPage}
-          pageSize={ADMIN_LIST_PAGE_SIZE}
-          onPageChange={setCurrentPage}
-          loading={loading}
-          itemLabel="categories"
-        />
+        {!loading && (
+          <Pagination
+            totalItems={visibleItems.length}
+            currentPage={categoryPage}
+            pageSize={ADMIN_LIST_PAGE_SIZE}
+            onPageChange={setCurrentPage}
+            itemLabel="categories"
+          />
+        )}
       </div>
 
       {formOpen && (
@@ -733,10 +815,10 @@ async function handleDeleteCategory(category) {
         .category-hero-content h2 {
           margin: 0;
           color: var(--brand-primary);
-          font-family: 'Playfair Display', Georgia, serif;
+          font-family: Georgia, "Times New Roman", serif;
           font-size: 26px;
-          font-weight: 700;
-          letter-spacing: -0.2px;
+          font-weight: 600;
+          letter-spacing: -0.025em;
           line-height: 1.25;
         }
 
@@ -1174,9 +1256,9 @@ async function handleDeleteCategory(category) {
         .category-modal-header h3 {
           margin: 0;
           color: var(--brand-primary);
-          font-family: 'Playfair Display', Georgia, serif;
+          font-family: Georgia, "Times New Roman", serif;
           font-size: 22px;
-          font-weight: 700;
+          font-weight: 600;
         }
 
         .category-modal-header p {

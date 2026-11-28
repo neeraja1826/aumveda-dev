@@ -21,9 +21,9 @@ import {
   replaceProductImage,
   updateProduct,
   updateProductApproval,
-  updateResourceStatus,
 } from '../services/adminService.js';
 import { AyurvedicHeroBanner } from '../components/AyurvedicDoodles.jsx';
+import AdminTableWrapper from '../components/AdminTableWrapper.jsx';
 import Pagination, {
   ADMIN_LIST_PAGE_SIZE,
 } from '../components/Pagination.jsx';
@@ -336,6 +336,10 @@ function ProductDetailsView({
   onApprove,
   onReject,
 }) {
+  const [showRejectionForm, setShowRejectionForm] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState(
+    'Please add a product description and resubmit for approval.'
+  );
   const variants = product.variants || [];
   const images = product.images || [];
   const primaryImage =
@@ -527,17 +531,61 @@ function ProductDetailsView({
         </div>
       )}
 
+      {showRejectionForm && (
+        <form
+          className="product-rejection-request"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const reason = rejectionReason.trim();
+            if (reason) onReject(reason);
+          }}
+        >
+          <label htmlFor="product-rejection-reason">
+            Message to vendor
+          </label>
+          <textarea
+            id="product-rejection-reason"
+            value={rejectionReason}
+            onChange={(event) =>
+              setRejectionReason(event.target.value)
+            }
+            maxLength={1000}
+            rows={3}
+            required
+            disabled={approvalLoading}
+          />
+          <div className="product-rejection-request-actions">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => setShowRejectionForm(false)}
+              disabled={approvalLoading}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="product-review-reject-button"
+              disabled={approvalLoading || !rejectionReason.trim()}
+            >
+              <XCircle size={15} />
+              {approvalLoading ? 'Sending...' : 'Reject and notify vendor'}
+            </button>
+          </div>
+        </form>
+      )}
+
       <div className="product-details-footer">
-        {approvalStatus === 'pending' && (
+        {approvalStatus === 'pending' && !showRejectionForm && (
           <div className="product-details-approval-actions">
             <button
               type="button"
               className="product-review-reject-button"
-              onClick={onReject}
+              onClick={() => setShowRejectionForm(true)}
               disabled={approvalLoading}
             >
               <XCircle size={15} />
-              {approvalLoading ? 'Updating...' : 'Reject'}
+              Request changes
             </button>
             <button
               type="button"
@@ -1097,7 +1145,11 @@ export default function Products() {
       setImageBusyIndex(-1);
     }
   }
-async function changeApproval(product, approvalStatus) {
+async function changeApproval(
+  product,
+  approvalStatus,
+  rejectionReason
+) {
   const currentApproval =
     product.approval_status || 'pending';
 
@@ -1111,6 +1163,7 @@ async function changeApproval(product, approvalStatus) {
       : 'reject';
 
   if (
+    approvalStatus === 'approved' &&
     !window.confirm(
       `${actionLabel.charAt(0).toUpperCase()}${actionLabel.slice(
         1
@@ -1127,7 +1180,8 @@ async function changeApproval(product, approvalStatus) {
   try {
     const result = await updateProductApproval(
       product.id,
-      approvalStatus
+      approvalStatus,
+      rejectionReason
     );
 
     const updatedProduct =
@@ -1166,51 +1220,23 @@ async function changeApproval(product, approvalStatus) {
   }
 }
 
-async function handleModalApproval(approvalStatus) {
+async function handleModalApproval(
+  approvalStatus,
+  rejectionReason
+) {
   if (!modalProduct) {
     setError('Unable to find this product in the current list.');
     return;
   }
 
   setModalApprovalError('');
-  const updated = await changeApproval(modalProduct, approvalStatus);
+  const updated = await changeApproval(
+    modalProduct,
+    approvalStatus,
+    rejectionReason
+  );
   if (updated) setModalOpen(false);
 }
-  async function changeStatus(product, newStatus) {
-  if (newStatus === product.status) return;
-
-  setUpdatingId(product.id);
-  setError('');
-
-  try {
-    await updateResourceStatus(
-      'products',
-      product.id,
-      newStatus
-    );
-
-    setItems((current) =>
-      current.map((item) =>
-        item.id === product.id
-          ? { ...item, status: newStatus }
-          : item
-      )
-    );
-
-    if (status && status !== newStatus) {
-      setReload((current) => current + 1);
-    }
-  } catch (requestError) {
-    setError(
-      requestError.message ||
-        'Unable to update product status.'
-    );
-    setReload((current) => current + 1);
-  } finally {
-    setUpdatingId('');
-  }
-}
-
 function toggleProductSelection(productId) {
   setSelectedIds((current) =>
     current.includes(productId)
@@ -1469,14 +1495,24 @@ async function saveProduct(event) {
             Manage, update, and organize all products in your Ayurvedic catalog.
           </p>
         </div>
-        <button
-          type="button"
-          className="primary-button"
-          onClick={() => setReload((current) => current + 1)}
-          disabled={loading}
-        >
-          Refresh
-        </button>
+        <div className="product-hero-actions">
+          <button
+            type="button"
+            className="products-create-button"
+            onClick={openCreate}
+          >
+            <Plus size={16} />
+            <span>Add Product</span>
+          </button>
+          <button
+            type="button"
+            className="primary-button"
+            onClick={() => setReload((current) => current + 1)}
+            disabled={loading}
+          >
+            Refresh
+          </button>
+        </div>
       </div>
 {/* Product Approval Summary */}
 <div className="product-approval-tabs">
@@ -1668,14 +1704,6 @@ async function saveProduct(event) {
   <option value="archived">Archive Selected</option>
 </select>
 
-          <button
-            type="button"
-            className="products-create-button"
-            onClick={openCreate}
-          >
-            <Plus size={16} />
-            <span>Add Product</span>
-          </button>
         </div>
       </div>
 
@@ -1716,7 +1744,7 @@ async function saveProduct(event) {
             No products found. Try changing your search or filters.
           </div>
         ) : (
-          <div className="products-table-scroll">
+          <AdminTableWrapper className="products-table-scroll">
             <table className="products-data-table">
               <thead>
                 <tr>
@@ -1740,8 +1768,6 @@ async function saveProduct(event) {
                   <th className="th-price">PRICE</th>
                   <th className="th-stock">STOCK</th>
                   <th className="th-rating">RATING</th>
-                  <th className="th-featured">FEATURED</th>
-                  <th className="th-status">STATUS</th>
                   <th className="th-approval">APPROVAL</th>
                   <th className="th-actions">ACTIONS</th>
                 </tr>
@@ -1797,7 +1823,7 @@ async function saveProduct(event) {
                         />
                       </td>
 
-                      <td className="td-product">
+                      <td className="td-product admin-name-cell">
                         <div className="product-info-cell">
                           {product.primary_image_url ||
                           product.image_url ? (
@@ -1817,7 +1843,10 @@ async function saveProduct(event) {
                           )}
 
                           <div className="product-text-meta">
-                            <strong className="product-title">
+                            <strong
+                              className="product-title"
+                              title={product.name || product.id}
+                            >
                               {product.name || product.id}
                             </strong>
                             <span className="product-subtitle">
@@ -1828,9 +1857,19 @@ async function saveProduct(event) {
                         </div>
                       </td>
 
-                      <td className="td-vendor">
+                      <td className="td-vendor admin-name-cell">
                         <div className="vendor-info-cell">
-                          <strong className="vendor-name">
+                          <strong
+                            className="vendor-name"
+                            title={
+                              product.vendor_business_name ||
+                              product.vendor_name ||
+                              product.vendor?.business_name ||
+                              product.vendor?.name ||
+                              product.vendor?.legal_name ||
+                              '—'
+                            }
+                          >
                             {product.vendor_business_name ||
                               product.vendor_name ||
                               product.vendor?.business_name ||
@@ -1846,21 +1885,24 @@ async function saveProduct(event) {
                         </div>
                       </td>
 
-                      <td className="td-sku">
-                        <span className="sku-badge">{sku}</span>
+                      <td className="td-sku admin-id-cell">
+                        <span className="sku-badge" title={sku}>{sku}</span>
                       </td>
 
-                      <td className="td-category">
-                        <span className={`cat-pill ${badgeClass}`}>
+                      <td className="td-category admin-name-cell">
+                        <span
+                          className={`cat-pill ${badgeClass}`}
+                          title={categoryName}
+                        >
                           {categoryName}
                         </span>
                       </td>
 
-                      <td className="td-price">
+                      <td className="td-price admin-number-cell">
                         <strong>{price}</strong>
                       </td>
 
-                      <td className="td-stock">
+                      <td className="td-stock admin-number-cell">
                         <strong
                           className={
                             Number(stock) > 0 ? 'stock-in' : 'stock-out'
@@ -1870,7 +1912,7 @@ async function saveProduct(event) {
                         </strong>
                       </td>
 
-                      <td className="td-rating">
+                      <td className="td-rating admin-number-cell">
                         <div className="rating-pill">
                           <Star
                             size={14}
@@ -1884,37 +1926,7 @@ async function saveProduct(event) {
                         </div>
                       </td>
 
-                      <td className="td-featured">
-                        {product.is_featured ? (
-                          <span className="featured-pill is-featured">
-                            Featured
-                          </span>
-                        ) : (
-                          <span className="featured-pill is-standard">
-                            Standard
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="td-status">
-                        <div
-                          className={`status-pill-wrap status-${product.status || 'draft'}`}
-                        >
-                          <span className="status-pill-select">
-                            {product.status === 'active'
-                              ? 'Active'
-                              : product.status === 'draft'
-                                ? 'Draft'
-                                : product.status === 'archived'
-                                  ? 'Archived'
-                                  : product.status === 'rejected'
-                                    ? 'Rejected'
-                                    : product.status || '—'}
-                          </span>
-                        </div>
-                      </td>
-
-                      <td className="td-approval">
+                      <td className="td-approval admin-status-cell">
                         <div
                           className={`status-pill-wrap status-${approvalStatus}`}
                         >
@@ -1947,7 +1959,7 @@ async function saveProduct(event) {
                       </td>
 
                       <td
-                        className="td-actions"
+                        className="td-actions admin-actions-cell"
                         onClick={(event) => event.stopPropagation()}
                       >
                         <div className="product-row-actions">
@@ -1986,17 +1998,18 @@ async function saveProduct(event) {
                 })}
               </tbody>
             </table>
-          </div>
+          </AdminTableWrapper>
         )}
 
-        <Pagination
-          totalItems={items.length}
-          currentPage={productPage}
-          pageSize={ADMIN_LIST_PAGE_SIZE}
-          onPageChange={setCurrentPage}
-          loading={loading}
-          itemLabel="products"
-        />
+        {!loading && (
+          <Pagination
+            totalItems={items.length}
+            currentPage={productPage}
+            pageSize={ADMIN_LIST_PAGE_SIZE}
+            onPageChange={setCurrentPage}
+            itemLabel="products"
+          />
+        )}
       </div>
 
       {modalOpen && (
@@ -2056,6 +2069,7 @@ async function saveProduct(event) {
               </div>
             ) : viewOnly ? (
               <ProductDetailsView
+                key={editingId}
                 product={form}
                 categories={categories}
                 vendors={vendors}
@@ -2065,7 +2079,9 @@ async function saveProduct(event) {
                 onClose={() => setModalOpen(false)}
                 onEdit={() => openEdit({ id: editingId })}
                 onApprove={() => handleModalApproval('approved')}
-                onReject={() => handleModalApproval('rejected')}
+                onReject={(reason) =>
+                  handleModalApproval('rejected', reason)
+                }
               />
             ) : (
               <form
@@ -2832,6 +2848,18 @@ async function saveProduct(event) {
   flex-shrink: 0;
   min-width: 92px;
 }
+
+.product-hero-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.product-hero-actions .products-create-button {
+  min-height: 40px;
+}
         /* Toolbar Row */
         .product-hero-card {
           flex-wrap: wrap;
@@ -3342,6 +3370,22 @@ async function saveProduct(event) {
           gap: 6px;
         }
 
+        .product-row-actions {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-flow: row nowrap;
+          gap: 6px;
+          width: max-content;
+          margin: 0 auto;
+        }
+
+        .products-data-table .th-actions,
+        .products-data-table .td-actions {
+          width: 86px;
+          white-space: nowrap;
+        }
+
         .action-icon-btn {
           display: inline-flex;
           align-items: center;
@@ -3439,9 +3483,9 @@ async function saveProduct(event) {
         .product-modal-header h3 {
           margin: 0;
           color: var(--brand-primary);
-          font-family: 'Playfair Display', Georgia, serif;
+          font-family: Georgia, "Times New Roman", serif;
           font-size: 22px;
-          font-weight: 700;
+          font-weight: 600;
         }
 
         .product-modal-header p {
@@ -3572,8 +3616,9 @@ async function saveProduct(event) {
         .product-details-overview h2 {
           margin: 0;
           color: var(--brand-primary);
-          font-family: 'Playfair Display', Georgia, serif;
+          font-family: Georgia, "Times New Roman", serif;
           font-size: clamp(24px, 3vw, 34px);
+          font-weight: 600;
           line-height: 1.2;
         }
 
@@ -3632,8 +3677,9 @@ async function saveProduct(event) {
           padding-bottom: 9px;
           border-bottom: 1px solid #E7EEE5;
           color: var(--brand-primary);
-          font-family: 'Playfair Display', Georgia, serif;
+          font-family: Georgia, "Times New Roman", serif;
           font-size: 18px;
+          font-weight: 600;
         }
 
         .product-details-copy-grid {
@@ -3750,6 +3796,49 @@ async function saveProduct(event) {
 
         .product-details-attribute-list strong {
           color: #355840;
+        }
+
+        .product-rejection-request {
+          display: grid;
+          gap: 9px;
+          width: 100%;
+          box-sizing: border-box;
+          margin-top: 20px;
+          padding: 14px;
+          border: 1px solid #E5EBE4;
+          border-radius: 10px;
+          background: #FBFDFB;
+        }
+
+        .product-rejection-request label {
+          color: #244C34;
+          font-size: 12px;
+          font-weight: 700;
+        }
+
+        .product-rejection-request textarea {
+          width: 100%;
+          min-height: 76px;
+          box-sizing: border-box;
+          padding: 10px 12px;
+          border: 1px solid #DCE7DB;
+          border-radius: 8px;
+          color: #27392D;
+          font: inherit;
+          font-size: 12px;
+          resize: vertical;
+        }
+
+        .product-rejection-request textarea:focus {
+          border-color: #477A56;
+          outline: 2px solid rgba(71, 122, 86, 0.15);
+        }
+
+        .product-rejection-request-actions {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: flex-end;
+          gap: 8px;
         }
 
         .product-details-footer {
@@ -3876,9 +3965,9 @@ async function saveProduct(event) {
         .product-form-section-heading h4 {
           margin: 0;
           color: var(--brand-primary);
-          font-family: 'Playfair Display', Georgia, serif;
+          font-family: Georgia, "Times New Roman", serif;
           font-size: 16px;
-          font-weight: 700;
+          font-weight: 600;
         }
 
         .product-form-section-heading p {
@@ -4021,6 +4110,11 @@ async function saveProduct(event) {
           .products-intro-actions {
             width: 100%;
             justify-content: space-between;
+          }
+
+          .product-hero-actions {
+            width: 100%;
+            justify-content: flex-start;
           }
 
           .product-modal-backdrop {

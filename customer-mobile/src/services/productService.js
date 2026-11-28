@@ -188,3 +188,12 @@ export async function getProductById(productId) {
 
   return normalizeProduct(response);
 }
+
+export async function getProductDescriptionBySlug(slug) {
+  const response = await apiRequest(
+    `/products/${encodeURIComponent(slug)}`
+  );
+  const product = normalizeProduct(response);
+
+  return product?.description || product?.short_description || '';
+}

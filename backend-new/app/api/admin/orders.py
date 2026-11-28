@@ -28,6 +28,7 @@ class OrderStatusUpdate(BaseModel):
         "processing",
         "partially_shipped",
         "shipped",
+        "out_for_delivery",
         "delivered",
         "cancelled",
         "returned",
@@ -42,7 +43,8 @@ class CodPaymentStatusUpdate(BaseModel):
 ALLOWED_ORDER_TRANSITIONS = {
     "placed": {"processing", "cancelled"},
     "processing": {"shipped", "cancelled"},
-    "shipped": {"delivered"},
+    "shipped": {"out_for_delivery", "delivered"},
+    "out_for_delivery": {"delivered"},
     "delivered": set(),
     "cancelled": set(),
     "returned": set(),
