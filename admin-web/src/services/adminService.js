@@ -139,6 +139,14 @@ export const updateVendorBillStatus = (billId, status) =>
     }
   );
 
+export const sendVendorBillToVendor = (billId) =>
+  apiRequest(
+    `/admin/finance/vendor-bills/${encodeURIComponent(billId)}/send`,
+    {
+      method: 'POST',
+    }
+  );
+
 /* ============================================================
    CATEGORIES
 ============================================================ */

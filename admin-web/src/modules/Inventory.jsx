@@ -930,7 +930,7 @@ const [stockFilter, setStockFilter] = useState('all');
         </div>
 
         <div className="adjustment-field">
-          <label htmlFor="adjustment-quantity">Quantity</label>
+          <label htmlFor="adjustment-quantity">Quantity *</label>
           <input
             id="adjustment-quantity"
             type="number"

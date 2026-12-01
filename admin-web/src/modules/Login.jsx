@@ -201,7 +201,7 @@ export default function Login({ onLogin }) {
         </p>
 
         <label className="aum-login-field">
-          Email address
+          Email address *
           <input
             type="email"
             value={email}
@@ -213,7 +213,7 @@ export default function Login({ onLogin }) {
         </label>
 
         <label className="aum-login-field">
-          Password
+          Password *
           <div className="aum-login-password">
             <input
               type={showPassword ? 'text' : 'password'}

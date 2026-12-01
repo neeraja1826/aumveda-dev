@@ -103,9 +103,8 @@ export default function Orders() {
       const link = document.createElement('a');
 
       link.href = url;
-      link.download = `AUMVEDA-Invoice-${
-        order.order_number || orderId
-      }.pdf`;
+      link.download = `AUMVEDA-Invoice-${order.order_number || orderId
+        }.pdf`;
 
       document.body.appendChild(link);
       link.click();
@@ -221,7 +220,7 @@ export default function Orders() {
     } catch (requestError) {
       setError(
         requestError.message ||
-          'Unable to confirm COD payment.'
+        'Unable to confirm COD payment.'
       );
     } finally {
       setUpdatingId('');
@@ -375,7 +374,7 @@ export default function Orders() {
                 ? `No ${status} orders`
                 : paymentMethod
                   ? `No ${paymentMethod.toUpperCase()} orders`
-                : 'No orders yet'}
+                  : 'No orders yet'}
             </h3>
 
             <p>
@@ -405,187 +404,190 @@ export default function Orders() {
                   const vendorNames = getOrderVendorNames(item.order_items);
 
                   return (
-                  <tr key={item.id}>
-                    <td className="admin-name-cell">
-                      <div className="order-products-cell">
-                        {(item.order_items || [])
-                          .slice(0, 2)
-                          .map((orderItem, index) => (
-                            <div
-                              className="order-product-summary"
-                              key={orderItem.id || `${item.id}-${index}`}
-                            >
-                              {orderItem.image_url ? (
-                                <img
-                                  src={orderItem.image_url}
-                                  alt=""
-                                  className="order-product-thumbnail"
-                                  loading="lazy"
-                                />
-                              ) : (
-                                <span className="order-product-thumbnail order-product-placeholder">
-                                  <Package size={16} aria-hidden="true" />
+                    <tr key={item.id}>
+                      <td className="admin-name-cell">
+                        <div className="order-products-cell">
+                          {(item.order_items || [])
+                            .slice(0, 2)
+                            .map((orderItem, index) => (
+                              <div
+                                className="order-product-summary"
+                                key={orderItem.id || `${item.id}-${index}`}
+                              >
+                                {orderItem.image_url ? (
+                                  <img
+                                    src={orderItem.image_url}
+                                    alt=""
+                                    className="order-product-thumbnail"
+                                    loading="lazy"
+                                  />
+                                ) : (
+                                  <span className="order-product-thumbnail order-product-placeholder">
+                                    <Package size={16} aria-hidden="true" />
+                                  </span>
+                                )}
+                                <span
+                                  className="order-product-name"
+                                  title={orderItem.product_name || 'Product'}
+                                >
+                                  {orderItem.product_name || 'Product'}
+                                </span>
+                                <span className="order-product-quantity">
+                                  ×{orderItem.quantity ?? 0}
+                                </span>
+                              </div>
+                            ))}
+                          {(item.order_items || []).length === 0 && (
+                            <span className="order-product-empty">
+                              No item details
+                            </span>
+                          )}
+                          {(item.order_items || []).length > 2 && (
+                            <span className="order-products-more">
+                              +{item.order_items.length - 2} more
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="admin-id-cell">
+                        <button
+                          type="button"
+                          className="order-number-button"
+                          onClick={() => openOrderDetails(item)}
+                          title={item.order_number || item.id}
+                          aria-label={`View details for order ${item.order_number || item.id
+                            }`}
+                        >
+                          {item.order_number || item.id}
+                        </button>
+                      </td>
+
+                      <td className="admin-name-cell">
+                        <div
+                          className="order-vendors-cell"
+                          title={vendorNames.join(', ')}
+                        >
+                          {vendorNames.length > 0 ? (
+                            <>
+                              <span className="order-vendor-name">
+                                {vendorNames[0]}
+                              </span>
+                              {vendorNames.length > 1 && (
+                                <span className="order-vendors-more">
+                                  +{vendorNames.length - 1} more
                                 </span>
                               )}
-                              <span
-                                className="order-product-name"
-                                title={orderItem.product_name || 'Product'}
-                              >
-                                {orderItem.product_name || 'Product'}
-                              </span>
-                              <span className="order-product-quantity">
-                                ×{orderItem.quantity ?? 0}
-                              </span>
-                            </div>
-                          ))}
-                        {(item.order_items || []).length === 0 && (
-                          <span className="order-product-empty">
-                            No item details
-                          </span>
-                        )}
-                        {(item.order_items || []).length > 2 && (
-                          <span className="order-products-more">
-                            +{item.order_items.length - 2} more
-                          </span>
-                        )}
-                      </div>
-                    </td>
+                            </>
+                          ) : (
+                            <span className="order-vendor-empty">—</span>
+                          )}
+                        </div>
+                      </td>
 
-                    <td className="admin-id-cell">
-                      <button
-                        type="button"
-                        className="order-number-button"
-                        onClick={() => openOrderDetails(item)}
-                        title={item.order_number || item.id}
-                        aria-label={`View details for order ${
-                          item.order_number || item.id
-                        }`}
-                      >
-                        {item.order_number || item.id}
-                      </button>
-                    </td>
+                      <td className="admin-name-cell">
+                        <span
+                          className="order-customer-name"
+                          title={
+                            item.recipient_name ||
+                            item.customer_name ||
+                            ''
+                          }
+                        >
+                          {item.recipient_name ||
+                            item.customer_name ||
+                            '—'}
+                        </span>
+                      </td>
 
-                    <td className="admin-name-cell">
-                      <div
-                        className="order-vendors-cell"
-                        title={vendorNames.join(', ')}
-                      >
-                        {vendorNames.length > 0 ? (
-                          <>
-                            <span className="order-vendor-name">
-                              {vendorNames[0]}
-                            </span>
-                            {vendorNames.length > 1 && (
-                              <span className="order-vendors-more">
-                                +{vendorNames.length - 1} more
-                              </span>
-                            )}
-                          </>
-                        ) : (
-                          <span className="order-vendor-empty">—</span>
-                        )}
-                      </div>
-                    </td>
-
-                    <td className="admin-name-cell">
-                      <span
-                        className="order-customer-name"
-                        title={
-                          item.recipient_name ||
-                          item.customer_name ||
-                          ''
-                        }
-                      >
-                        {item.recipient_name ||
-                        item.customer_name ||
-                        '—'}
-                      </span>
-                    </td>
-
-                    <td className="order-total-cell admin-number-cell">
-                      {item.total_amount == null
-                        ? '—'
-                        : `₹${Number(
+                      <td className="order-total-cell admin-number-cell">
+                        {item.total_amount == null
+                          ? '—'
+                          : `₹${Number(
                             item.total_amount
                           ).toLocaleString('en-IN')}`}
-                    </td>
+                      </td>
 
-                    <td className="admin-status-cell">
-                      <span
-                        className={`payment-status-badge ${
-                          item.payment_status === 'paid'
-                            ? 'payment-status-paid'
-                            : 'payment-status-pending'
-                        }`}
-                      >
-                        {item.payment_status === 'paid'
-                          ? 'Successful'
-                          : item.payment_status || 'Unknown'}
-                      </span>
-                      {item.payment_method?.toLowerCase() ===
-                        'cod' &&
-                        item.payment_status?.toLowerCase() ===
+                      <td className="admin-status-cell">
+                        <span
+                          className={`payment-status-badge ${item.payment_status === 'paid'
+                              ? 'payment-status-paid'
+                              : 'payment-status-pending'
+                            }`}
+                        >
+                          {item.payment_status === 'paid'
+                            ? 'Successful'
+                            : item.payment_status || 'Unknown'}
+                        </span>
+                        {item.payment_method?.toLowerCase() ===
+                          'cod' &&
+                          item.payment_status?.toLowerCase() ===
                           'pending' && (
-                          <button
-                            type="button"
-                            className="secondary-button cod-payment-action"
-                            onClick={() =>
-                              confirmCodPayment(item)
-                            }
-                            disabled={
-                              Boolean(updatingId) ||
-                              item.status !== 'delivered'
-                            }
-                            title={
-                              item.status === 'delivered'
-                                ? 'Confirm only after cash is collected.'
-                                : 'Available after the order is delivered.'
-                            }
-                          >
-                            {updatingId === item.id
-                              ? 'Saving…'
-                              : item.status === 'delivered'
-                                ? 'Mark successful'
-                                : 'After delivery'}
-                          </button>
-                        )}
-                    </td>
+                            <button
+                              type="button"
+                              className="secondary-button cod-payment-action"
+                              onClick={() =>
+                                confirmCodPayment(item)
+                              }
+                              disabled={
+                                Boolean(updatingId) ||
+                                item.status !== 'delivered'
+                              }
+                              title={
+                                item.status === 'delivered'
+                                  ? 'Confirm only after cash is collected.'
+                                  : 'Available after the order is delivered.'
+                              }
+                            >
+                              {updatingId === item.id
+                                ? 'Saving…'
+                                : item.status === 'delivered'
+                                  ? 'Mark successful'
+                                  : 'After delivery'}
+                            </button>
+                          )}
+                      </td>
 
-                    <td>
-                      {item.created_at
-                        ? new Date(
+                      <td>
+                        {item.created_at
+                          ? new Date(
                             item.created_at
                           ).toLocaleDateString('en-IN')
-                        : '—'}
-                    </td>
+                          : '—'}
+                      </td>
 
-                    <td className="admin-status-cell">
-                      <select
-                        className={`order-status-select order-status-${item.status || 'placed'}`}
-                        value={item.status || 'pending'}
-                        disabled={updatingId !== ''}
-                        onChange={(event) =>
-                          changeStatus(
-                            item,
-                            event.target.value
-                          )
-                        }
-                        aria-label={`Status for order ${
-                          item.order_number || item.id
-                        }`}
-                      >
-                        {statuses.map((value) => (
-                          <option
-                            key={value}
-                            value={value}
-                          >
-                            {formatOrderStatus(value)}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
+                      <td className="admin-status-cell">
+                        <select
+                          className={`order-status-select order-status-${item.status || 'placed'}`}
+                          value={item.status || 'placed'}
+                          disabled={updatingId !== ''}
+                          onChange={(event) =>
+                            changeStatus(
+                              item,
+                              event.target.value
+                            )
+                          }
+                          aria-label={`Status for order ${item.order_number || item.id
+                            }`}
+                        >
+                          {item.status &&
+                            !statuses.includes(item.status) && (
+                              <option value={item.status} disabled>
+                                {formatOrderStatus(item.status)}
+                              </option>
+                            )}
+                          {statuses.map((value) => (
+                            <option
+                              key={value}
+                              value={value}
+                            >
+                              {formatOrderStatus(value)}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
 
-                  </tr>
+                    </tr>
                   );
                 })}
               </tbody>
@@ -598,9 +600,9 @@ export default function Orders() {
             {total === 0
               ? 'No orders'
               : `Showing ${offset + 1}–${Math.min(
-                  offset + items.length,
-                  total
-                )} of ${total} orders`}
+                offset + items.length,
+                total
+              )} of ${total} orders`}
           </span>
 
           <div>
@@ -666,21 +668,21 @@ export default function Orders() {
               >
                 {orderDetails?.payment_status ===
                   'paid' && (
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    onClick={() =>
-                      handleDownloadInvoice(
-                        orderDetails
-                      )
-                    }
-                    disabled={invoiceDownloading}
-                  >
-                    {invoiceDownloading
-                      ? 'Downloading…'
-                      : 'Download Invoice'}
-                  </button>
-                )}
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={() =>
+                        handleDownloadInvoice(
+                          orderDetails
+                        )
+                      }
+                      disabled={invoiceDownloading}
+                    >
+                      {invoiceDownloading
+                        ? 'Downloading…'
+                        : 'Download Invoice'}
+                    </button>
+                  )}
 
                 <button
                   type="button"
@@ -721,12 +723,11 @@ export default function Orders() {
                   <p>
                     <strong>Payment Status:</strong>{' '}
                     <span
-                      className={`payment-status-badge ${
-                        orderDetails.payment_status ===
-                        'paid'
+                      className={`payment-status-badge ${orderDetails.payment_status ===
+                          'paid'
                           ? 'payment-status-paid'
                           : 'payment-status-pending'
-                      }`}
+                        }`}
                     >
                       {orderDetails.payment_status === 'paid'
                         ? 'Successful'
@@ -737,7 +738,7 @@ export default function Orders() {
                   {orderDetails.status ===
                     'delivered' &&
                     orderDetails.payment_status !==
-                      'paid' && (
+                    'paid' && (
                       <p className="payment-warning">
                         Payment verification required:
                         this order is delivered, but
@@ -755,8 +756,8 @@ export default function Orders() {
                     <strong>Order Date:</strong>{' '}
                     {orderDetails.created_at
                       ? new Date(
-                          orderDetails.created_at
-                        ).toLocaleString()
+                        orderDetails.created_at
+                      ).toLocaleString()
                       : '—'}
                   </p>
                 </section>
@@ -840,26 +841,26 @@ export default function Orders() {
                               )}
 
                               <div>
-                              <strong>
-                                {item.product_name ||
-                                  'Product'}
-                              </strong>
+                                <strong>
+                                  {item.product_name ||
+                                    'Product'}
+                                </strong>
 
-                              <p>
-                                SKU: {item.sku || '—'}
-                                {item.variant_name
-                                  ? ` · ${item.variant_name}`
-                                  : ''}
-                              </p>
+                                <p>
+                                  SKU: {item.sku || '—'}
+                                  {item.variant_name
+                                    ? ` · ${item.variant_name}`
+                                    : ''}
+                                </p>
 
-                              <p>
-                                Vendor: {item.vendor_name || '—'}
-                              </p>
+                                <p>
+                                  Vendor: {item.vendor_name || '—'}
+                                </p>
 
-                              <p>
-                                Quantity:{' '}
-                                {item.quantity ?? 0}
-                              </p>
+                                <p>
+                                  Quantity:{' '}
+                                  {item.quantity ?? 0}
+                                </p>
                               </div>
                             </div>
 
@@ -943,8 +944,8 @@ export default function Orders() {
                       ₹
                       {Number(
                         orderDetails.total_amount ??
-                          orderDetails.total ??
-                          0
+                        orderDetails.total ??
+                        0
                       ).toFixed(2)}
                     </strong>
                   </p>
@@ -1078,14 +1079,23 @@ export default function Orders() {
           border-color: #a9c7a6;
         }
 
-        .orders-page .table-scroll {
-          border-top: 1px solid #edf3ec;
-          overflow-x: auto;
+        .orders-page .orders-table-card {
+          width: 100%;
+          min-width: 0;
         }
 
-        .orders-page .data-table {
+        .orders-page .table-scroll {
           width: 100%;
-          min-width: 900px;
+          max-width: 100%;
+          border-top: 1px solid #edf3ec;
+          overflow-x: auto;
+          overflow-y: hidden;
+          -webkit-overflow-scrolling: touch;
+        }
+
+        .orders-page .table-scroll .data-table {
+          width: 100%;
+          min-width: 1140px;
           table-layout: fixed;
           border-collapse: separate;
           border-spacing: 0;
@@ -1105,7 +1115,7 @@ export default function Orders() {
 
         .orders-page .data-table th:nth-child(2),
         .orders-page .data-table td:nth-child(2) {
-          width: 12%;
+          width: 16%;
         }
 
         .orders-page .data-table th:nth-child(3),
@@ -1115,27 +1125,28 @@ export default function Orders() {
 
         .orders-page .data-table th:nth-child(4),
         .orders-page .data-table td:nth-child(4) {
-          width: 9%;
+          width: 11%;
         }
 
         .orders-page .data-table th:nth-child(5),
         .orders-page .data-table td:nth-child(5) {
-          width: 9%;
+          width: 7%;
         }
 
         .orders-page .data-table th:nth-child(6),
         .orders-page .data-table td:nth-child(6) {
-          width: 15%;
+          width: 12%;
         }
 
         .orders-page .data-table th:nth-child(7),
         .orders-page .data-table td:nth-child(7) {
-          width: 10%;
+          width: 8%;
         }
 
         .orders-page .data-table th:nth-child(8),
         .orders-page .data-table td:nth-child(8) {
-          width: 12%;
+          width: 13%;
+          white-space: nowrap;
         }
 
         .orders-page .data-table td:nth-child(5),
@@ -1159,21 +1170,27 @@ export default function Orders() {
           padding-right: 18px;
         }
 
-        .orders-page .order-status-select {
+        .orders-page .data-table select.order-status-select {
           appearance: none !important;
           -webkit-appearance: none !important;
-          display: inline-flex !important;
-          align-items: center !important;
-          justify-content: center !important;
-          padding: 4px 22px 4px 11px !important;
+          display: inline-block !important;
+          field-sizing: content;
+          width: auto !important;
+          min-width: 0 !important;
+          max-width: 100% !important;
+          padding: 5px 22px 5px 11px !important;
           border-radius: 9999px !important;
           font-size: 11.5px !important;
           font-weight: 600 !important;
           letter-spacing: 0.2px !important;
           cursor: pointer !important;
-          min-height: 26px !important;
-          height: 26px !important;
-          line-height: 1 !important;
+          min-height: 28px !important;
+          height: 28px !important;
+          line-height: 16px !important;
+          text-align: left !important;
+          white-space: nowrap !important;
+          overflow: hidden !important;
+          text-overflow: ellipsis !important;
           box-shadow: none !important;
         }
 
@@ -1215,11 +1232,6 @@ export default function Orders() {
         .orders-page .order-total-cell {
           font-weight: 650;
           color: var(--brand-primary);
-        }
-
-        .orders-page .order-status-select {
-          width: 100%;
-          max-width: 130px;
         }
 
         .orders-page .data-table tbody tr:hover {

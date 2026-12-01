@@ -19,6 +19,7 @@ import {
   getResource,
   getFinanceRecords,
   getVendorPayoutEligibility,
+  sendVendorBillToVendor,
   updateVendorBillStatus,
 } from '../services/adminService.js';
 import CalendarDatePicker from '../components/CalendarDatePicker.jsx';
@@ -49,6 +50,7 @@ const payoutSettlementColumns = [
   'return_adjustments',
   'net_payout',
   'status',
+  'send_to_vendor',
 ];
 const inrColumns = new Set([
   'unit_price',
@@ -88,6 +90,7 @@ function formatColumnName(value) {
     order_number: 'Order Number',
     record_type: 'Record Type',
     return_adjustments: 'Return Adjustments',
+    send_to_vendor: 'Send to Vendor',
     vendor_id: 'Vendor ID',
   };
   if (labels[value]) return labels[value];
@@ -391,6 +394,14 @@ export default function Finance() {
     billId: '',
     error: '',
   });
+  const [sendBillDialog, setSendBillDialog] = useState({
+    open: false,
+    bill: null,
+    vendorName: '',
+    sending: false,
+    error: '',
+  });
+  const [sendingBillId, setSendingBillId] = useState('');
 
   const invalidDateRange = Boolean(
     dateFrom && dateTo && dateFrom > dateTo
@@ -1072,6 +1083,11 @@ export default function Finance() {
         );
       }
 
+      const generatedVendorName =
+        vendorOptionsState.items.find(
+          (vendor) => vendor.id === vendorFilterId
+        )?.name || vendorFilterId;
+
       setBillFeedback({
         type: 'success',
         message: `Bill ${String(bill.id).slice(0, 8).toUpperCase()} generated for ${formatInr(bill.vendor_payable)}.`,
@@ -1082,6 +1098,13 @@ export default function Finance() {
       setOffset(0);
       setSection('vendor-payouts');
       setReload((current) => current + 1);
+      setSendBillDialog({
+        open: true,
+        bill,
+        vendorName: generatedVendorName,
+        sending: false,
+        error: '',
+      });
     } catch (requestError) {
       setBillPreviewState((current) => ({
         ...current,
@@ -1143,6 +1166,79 @@ export default function Finance() {
         error:
           requestError.message || 'Unable to update vendor bill status.',
       });
+    }
+  }
+
+  async function handleSendBillToVendor(billId, fromDialog = false) {
+    if (!billId || sendingBillId || sendBillDialog.sending) return;
+
+    if (fromDialog) {
+      setSendBillDialog((current) => ({
+        ...current,
+        sending: true,
+        error: '',
+      }));
+    } else {
+      setSendingBillId(String(billId));
+      setBillStatusUpdate((current) => ({ ...current, error: '' }));
+    }
+
+    try {
+      const result = await sendVendorBillToVendor(billId);
+      const updatedBill = result?.bill;
+      if (!updatedBill?.sent_to_vendor) {
+        throw new Error('The vendor bill could not be confirmed as sent.');
+      }
+
+      setRecordsState((current) =>
+        current.requestKey === recordsRequestKey
+          ? {
+              ...current,
+              items: current.items.map((record) =>
+                String(record.bill_id) === String(billId)
+                  ? {
+                      ...record,
+                      sent_to_vendor: true,
+                      sent_at: updatedBill.sent_at || new Date().toISOString(),
+                    }
+                  : record
+              ),
+            }
+          : current
+      );
+      setBillFeedback({
+        type: 'success',
+        message: `Bill ${String(billId).slice(0, 8).toUpperCase()} sent to vendor.`,
+      });
+      if (fromDialog) {
+        setSendBillDialog({
+          open: false,
+          bill: null,
+          vendorName: '',
+          sending: false,
+          error: '',
+        });
+      }
+      setReload((current) => current + 1);
+    } catch (requestError) {
+      const errorMessage =
+        requestError.message || 'Unable to send bill to vendor.';
+      if (fromDialog) {
+        setSendBillDialog((current) => ({
+          ...current,
+          sending: false,
+          error: errorMessage,
+        }));
+      } else {
+        setBillStatusUpdate({
+          billId: '',
+          error: errorMessage,
+        });
+      }
+    } finally {
+      if (!fromDialog) {
+        setSendingBillId('');
+      }
     }
   }
 
@@ -1217,7 +1313,8 @@ export default function Finance() {
 
       const exportColumns = columns.filter(
         (column) =>
-          exportIncludeCommission || column !== 'admin_commission'
+          column !== 'send_to_vendor' &&
+          (exportIncludeCommission || column !== 'admin_commission')
       );
       if (!exportItems.length || !exportColumns.length) {
         throw new Error('There are no matching records to export.');
@@ -1419,17 +1516,6 @@ export default function Finance() {
           color: #984b38;
         }
 
-        .finance-page .finance-bill-status {
-          min-height: 32px;
-          padding: 0 8px;
-          border: 1px solid var(--border);
-          border-radius: 8px;
-          color: var(--brand-primary);
-          background: #fff;
-          font: inherit;
-          font-size: 11px;
-        }
-
         .finance-page .finance-payout-status {
           display: inline-flex;
           align-items: center;
@@ -1446,13 +1532,43 @@ export default function Finance() {
         .finance-page .finance-payout-status-paid {
           border-color: #cfe5d4;
           color: #17653b;
-          background: #e8f5ed;
+          background-color: #e8f5ed;
         }
 
         .finance-page .finance-payout-status-unpaid {
           border-color: #f0cccc;
           color: #b42318;
-          background: #fff0f0;
+          background-color: #fff0f0;
+        }
+
+        .finance-page .data-table select.finance-bill-status {
+          appearance: none;
+          -webkit-appearance: none;
+          display: inline-block;
+          width: auto;
+          min-width: 82px;
+          min-height: 28px;
+          height: 28px;
+          padding: 4px 24px 4px 11px;
+          border-radius: 999px;
+          font: inherit;
+          font-size: 11px;
+          font-weight: 650;
+          line-height: 18px;
+          cursor: pointer;
+          background-repeat: no-repeat;
+          background-position: right 8px center;
+          background-size: 10px;
+        }
+
+        .finance-page .data-table select.finance-bill-status.finance-payout-status-paid {
+          background-color: #e8f5ed;
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2317653b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+        }
+
+        .finance-page .data-table select.finance-bill-status.finance-payout-status-unpaid {
+          background-color: #fff0f0;
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23b42318' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
         }
 
         .finance-page .finance-bill-status-error {
@@ -2236,7 +2352,7 @@ export default function Finance() {
 
         .finance-page .finance-payouts-table {
           width: 100%;
-          min-width: 1270px;
+          min-width: 1380px;
           table-layout: fixed;
           border-collapse: separate;
           border-spacing: 0;
@@ -2266,16 +2382,38 @@ export default function Finance() {
           white-space: nowrap;
         }
 
-        .finance-page .finance-payouts-table th:nth-child(1) { width: 9%; }
-        .finance-page .finance-payouts-table th:nth-child(2) { width: 10%; }
-        .finance-page .finance-payouts-table th:nth-child(3) { width: 12%; }
-        .finance-page .finance-payouts-table th:nth-child(4) { width: 12%; }
-        .finance-page .finance-payouts-table th:nth-child(5) { width: 7%; }
-        .finance-page .finance-payouts-table th:nth-child(6) { width: 10%; }
-        .finance-page .finance-payouts-table th:nth-child(7) { width: 11%; }
-        .finance-page .finance-payouts-table th:nth-child(8) { width: 11%; }
-        .finance-page .finance-payouts-table th:nth-child(9) { width: 10%; }
+        .finance-page .finance-payouts-table th:nth-child(1) { width: 8%; }
+        .finance-page .finance-payouts-table th:nth-child(2) { width: 9%; }
+        .finance-page .finance-payouts-table th:nth-child(3) { width: 11%; }
+        .finance-page .finance-payouts-table th:nth-child(4) { width: 11%; }
+        .finance-page .finance-payouts-table th:nth-child(5) { width: 6%; }
+        .finance-page .finance-payouts-table th:nth-child(6) { width: 9%; }
+        .finance-page .finance-payouts-table th:nth-child(7) { width: 10%; }
+        .finance-page .finance-payouts-table th:nth-child(8) { width: 10%; }
+        .finance-page .finance-payouts-table th:nth-child(9) { width: 9%; }
         .finance-page .finance-payouts-table th:nth-child(10) { width: 8%; }
+        .finance-page .finance-payouts-table th:nth-child(11) { width: 9%; }
+
+        .finance-page .finance-send-bill-button {
+          min-height: 28px;
+          padding: 4px 10px;
+          border: 1px solid var(--brand-primary);
+          border-radius: 999px;
+          background: var(--brand-primary);
+          color: #ffffff;
+          font-size: 11px;
+          font-weight: 650;
+          white-space: nowrap;
+          cursor: pointer;
+        }
+
+        .finance-page .finance-send-bill-button:disabled {
+          border-color: #d7e1d7;
+          background: #eef3ee;
+          color: #6b7c70;
+          cursor: not-allowed;
+          opacity: 0.85;
+        }
 
         .finance-page .finance-payouts-table tbody td:nth-child(5),
         .finance-page .finance-payouts-table tbody td:nth-child(n + 6):nth-child(-n + 9) {
@@ -2621,7 +2759,7 @@ export default function Finance() {
               </label>
 
               <label>
-                Vendor
+                Vendor *
                 <select
                   value={payoutVendorId}
                   onChange={(event) => {
@@ -2687,7 +2825,7 @@ export default function Finance() {
               </label>
 
               <div className="finance-payout-selection">
-                <span>Select unpaid order items</span>
+                <span>Select unpaid order items *</span>
                 <span className="finance-payout-orders">
                   {payoutBalanceLoading
                     ? 'Loading eligible orders…'
@@ -2736,7 +2874,7 @@ export default function Finance() {
               </label>
 
               <label>
-                Bank / UPI transfer reference
+                Bank / UPI transfer reference *
                 <input
                   type="text"
                   value={payoutReference}
@@ -3187,6 +3325,29 @@ export default function Finance() {
                               >
                                 {formatValue(item[column], column)}
                               </span>
+                            ) : section === 'vendor-payouts' &&
+                              column === 'send_to_vendor' ? (
+                              item.record_type === 'bill' ? (
+                                <button
+                                  type="button"
+                                  className="finance-send-bill-button"
+                                  disabled={
+                                    Boolean(item.sent_to_vendor) ||
+                                    sendingBillId === item.bill_id
+                                  }
+                                  onClick={() =>
+                                    handleSendBillToVendor(item.bill_id)
+                                  }
+                                >
+                                  {item.sent_to_vendor
+                                    ? 'Sent'
+                                    : sendingBillId === item.bill_id
+                                      ? 'Sending…'
+                                      : 'Send bill'}
+                                </button>
+                              ) : (
+                                '—'
+                              )
                             ) : column === 'settlement_period' ? (
                               formatSettlementPeriod(item)
                             ) : (
@@ -3393,6 +3554,121 @@ export default function Finance() {
                 onClick={confirmGenerateBill}
               >
                 {billSubmitting ? 'Generating bill…' : 'Confirm and generate bill'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {sendBillDialog.open && sendBillDialog.bill && (
+        <div
+          className="finance-export-overlay"
+          onClick={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              !sendBillDialog.sending
+            ) {
+              setSendBillDialog({
+                open: false,
+                bill: null,
+                vendorName: '',
+                sending: false,
+                error: '',
+              });
+            }
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && !sendBillDialog.sending) {
+              setSendBillDialog({
+                open: false,
+                bill: null,
+                vendorName: '',
+                sending: false,
+                error: '',
+              });
+            }
+          }}
+        >
+          <section
+            className="finance-export-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="finance-send-bill-title"
+          >
+            <div className="finance-export-header">
+              <div>
+                <h2 id="finance-send-bill-title">Send bill to vendor?</h2>
+                <p>
+                  Bill{' '}
+                  <strong>
+                    BILL-{String(sendBillDialog.bill.id).slice(0, 8).toUpperCase()}
+                  </strong>{' '}
+                  has been generated for{' '}
+                  <strong>{sendBillDialog.vendorName || 'this vendor'}</strong>.
+                </p>
+              </div>
+            </div>
+
+            <div className="finance-bill-meta" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+              <div className="finance-bill-meta-item">
+                <span>Bill period</span>
+                <strong>
+                  {sendBillDialog.bill.period_start} to{' '}
+                  {sendBillDialog.bill.period_end}
+                </strong>
+              </div>
+              <div className="finance-bill-meta-item">
+                <span>Vendor payable</span>
+                <strong>
+                  {formatInr(sendBillDialog.bill.vendor_payable)}
+                </strong>
+              </div>
+              <div className="finance-bill-meta-item">
+                <span>Payment status</span>
+                <strong>
+                  {formatValue(sendBillDialog.bill.status, 'status')}
+                </strong>
+              </div>
+              <div className="finance-bill-meta-item">
+                <span>Orders included</span>
+                <strong>
+                  {Number(sendBillDialog.bill.order_count || 0).toLocaleString('en-IN')}
+                </strong>
+              </div>
+            </div>
+
+            {sendBillDialog.error && (
+              <p className="finance-export-error" role="alert">
+                {sendBillDialog.error}
+              </p>
+            )}
+
+            <div className="finance-export-actions">
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={sendBillDialog.sending}
+                onClick={() =>
+                  setSendBillDialog({
+                    open: false,
+                    bill: null,
+                    vendorName: '',
+                    sending: false,
+                    error: '',
+                  })
+                }
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="primary-button"
+                disabled={sendBillDialog.sending}
+                onClick={() =>
+                  handleSendBillToVendor(sendBillDialog.bill.id, true)
+                }
+              >
+                {sendBillDialog.sending ? 'Sending…' : 'Send bill to vendor'}
               </button>
             </div>
           </section>

@@ -102,6 +102,7 @@ def get_vendor_payout_balance(vendor_id: str) -> dict:
                 "pending",
                 "processing",
                 "paid",
+                "unpaid",
                 "failed",
             }:
                 raise HTTPException(
@@ -109,7 +110,7 @@ def get_vendor_payout_balance(vendor_id: str) -> dict:
                     detail="Unknown payout status in financial records.",
                 )
 
-            if payout_status in {"pending", "processing", "paid"}:
+            if payout_status in {"pending", "processing", "paid", "unpaid"}:
                 payout_amount = Decimal(
                     str(payout["amount"])
                 )
@@ -999,20 +1000,32 @@ def list_vendor_ledger_entries(
         if allocation.get("order_item_id")
     }
     bill_lines = _get_vendor_bill_lines()
-    billed_sources = {
-        (
+    bill_rows = _read_all_finance_rows("vendor_bills", "id,status")
+    bill_status_by_id = {
+        str(bill.get("id") or ""): str(bill.get("status") or "").strip().lower()
+        for bill in bill_rows
+        if bill.get("id")
+    }
+    billed_status_by_source: dict[tuple[str, str], str] = {}
+    for line in bill_lines:
+        source_key = (
             str(line.get("source_type") or ""),
             str(line.get("source_id") or ""),
         )
-        for line in bill_lines
-    }
+        parent_status = bill_status_by_id.get(
+            str(line.get("bill_id") or ""),
+            "unpaid",
+        )
+        billed_status_by_source[source_key] = (
+            "paid" if parent_status == "paid" else "billed"
+        )
     for entry in entries:
         source_key = (
             str(entry.get("source_type") or ""),
             str(entry.get("source_id") or ""),
         )
-        if source_key in billed_sources:
-            entry["billing_status"] = "billed"
+        if source_key in billed_status_by_source:
+            entry["billing_status"] = billed_status_by_source[source_key]
         elif (
             entry.get("source_type") == "sale"
             and str(entry.get("order_item_id") or "") in allocated_items
@@ -1234,6 +1247,72 @@ def update_vendor_bill_status(
     }
 
 
+@router.post("/vendor-bills/{bill_id}/send")
+def send_vendor_bill_to_vendor(
+    bill_id: UUID,
+):
+    bill_id_str = str(bill_id)
+    try:
+        existing_result = (
+            supabase.table("vendor_bills")
+            .select("*")
+            .eq("id", bill_id_str)
+            .maybe_single()
+            .execute()
+        )
+    except Exception as exc:
+        logger.exception("Failed to load vendor bill %s", bill_id)
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to load the vendor bill.",
+        ) from exc
+
+    existing_bill = existing_result.data
+    if not existing_bill:
+        raise HTTPException(
+            status_code=404,
+            detail="Vendor bill not found.",
+        )
+
+    if existing_bill.get("sent_to_vendor"):
+        raise HTTPException(
+            status_code=409,
+            detail="This bill has already been sent to the vendor.",
+        )
+
+    sent_at = datetime.now(timezone.utc).isoformat()
+    try:
+        result = (
+            supabase.table("vendor_bills")
+            .update({
+                "sent_to_vendor": True,
+                "sent_at": sent_at,
+            })
+            .eq("id", bill_id_str)
+            .eq("sent_to_vendor", False)
+            .select("*")
+            .execute()
+        )
+    except Exception as exc:
+        logger.exception("Failed to send vendor bill %s to vendor", bill_id)
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to send vendor bill to vendor.",
+        ) from exc
+
+    rows = result.data or []
+    if not rows:
+        raise HTTPException(
+            status_code=409,
+            detail="This bill has already been sent to the vendor.",
+        )
+
+    return {
+        "message": "Vendor bill sent to vendor.",
+        "bill": rows[0],
+    }
+
+
 @router.get("/vendor-payouts")
 def list_vendor_payouts(
     status: str | None = None,
@@ -1360,7 +1439,7 @@ def get_vendor_payout_overview(
             (
                 "id,vendor_id,period_start,period_end,gross_sales,"
                 "admin_commission,return_adjustments,vendor_payable,"
-                "order_count,status,created_at,paid_at"
+                "order_count,status,sent_to_vendor,sent_at,created_at,paid_at"
             ),
         )
         bill_lines = _get_vendor_bill_lines()
@@ -1565,6 +1644,8 @@ def get_vendor_payout_overview(
                 "bill vendor payable",
             )),
             "status": bill_status,
+            "sent_to_vendor": bool(bill.get("sent_to_vendor")),
+            "sent_at": bill.get("sent_at"),
             "payment_reference": None,
             "created_at": bill.get("created_at"),
         })

@@ -30,17 +30,17 @@ export default function BestsellersRail({ products = [] }) {
     <View style={styles.outerContainer}>
       {/* SOFT HERBAL MIST LUXURY GRADIENT SURFACE */}
       <LinearGradient
-        colors={ [ '#F7F3EC', '#D9E6D4', '#C6DABE' ] }
+        colors={['#FAF6ED', '#EBF3E7', '#DCEAD7']}
         start={{ x: 0, y: 0 }}
-        end={{ x: 0.8, y: 1 }}
+        end={{ x: 0.9, y: 1 }}
         style={styles.gradientSurface}
       >
-        {/* SUBTLE BOTANICAL SPARKLE WATERMARK */}
+        {/* SUBTLE BOTANICAL WATERMARK */}
         <View style={styles.watermarkWrap} pointerEvents="none">
           <Ionicons
             name="sparkles"
-            size={70}
-            color="rgba(197, 154, 69, 0.08)"
+            size={84}
+            color="rgba(197, 154, 69, 0.10)"
           />
         </View>
 
@@ -107,8 +107,10 @@ export default function BestsellersRail({ products = [] }) {
             accessibilityRole="button"
             accessibilityLabel="Explore all bestsellers"
           >
-            <View style={styles.viewAllIconCircle}>
-              <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+            <View style={styles.viewAllIconRing}>
+              <View style={styles.viewAllIconCircle}>
+                <Ionicons name="arrow-forward" size={17} color="#FFFFFF" />
+              </View>
             </View>
             <Text style={styles.viewAllEndTitle}>View All</Text>
             <Text style={styles.viewAllEndSub}>Bestsellers</Text>
@@ -295,7 +297,8 @@ function BestsellerCard({
             </View>
           ) : (
             <View style={styles.rankBadge}>
-              <Text style={styles.rankBadgeText}>★ #{rank} Bestseller</Text>
+              <Ionicons name="star" size={9} color="#F2CA6B" />
+              <Text style={styles.rankBadgeText}>#{rank} Bestseller</Text>
             </View>
           )}
         </View>
@@ -438,21 +441,21 @@ const styles = StyleSheet.create({
   outerContainer: {
     width: '100%',
     paddingHorizontal: 2,
-    marginTop: 10,
-    marginBottom: 14,
+    marginTop: 8,
+    marginBottom: 12,
   },
 
   /* SOFT HERBAL MIST LUXURY GRADIENT SURFACE */
   gradientSurface: {
     width: '100%',
-    borderRadius: 6,
-    paddingTop: 16,
-    paddingBottom: 16,
-    borderWidth: 1.2,
-    borderColor: '#DFE7DC',
+    borderRadius: 14,
+    paddingTop: 13,
+    paddingBottom: 14,
+    borderWidth: 1,
+    borderColor: '#D6E4D2',
     shadowColor: '#123D2B',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.07,
     shadowRadius: 10,
     elevation: 3,
     overflow: 'hidden',
@@ -461,7 +464,7 @@ const styles = StyleSheet.create({
 
   watermarkWrap: {
     position: 'absolute',
-    top: -10,
+    top: -12,
     right: 8,
     zIndex: 0,
   },
@@ -472,7 +475,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     justifyContent: 'space-between',
     paddingHorizontal: 14,
-    marginBottom: 14,
+    marginBottom: 10,
     zIndex: 1,
   },
 
@@ -483,22 +486,21 @@ const styles = StyleSheet.create({
   eyebrowBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
-    backgroundColor: 'rgba(197, 154, 69, 0.10)',
-    paddingHorizontal: 6,
-    paddingVertical: 3.5,
-    borderRadius: 14,
+    gap: 4,
+    backgroundColor: 'rgba(197, 154, 69, 0.14)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#C59A45',
-    marginTop: -8,
+    borderColor: 'rgba(197, 154, 69, 0.45)',
     marginBottom: 4,
   },
 
   eyebrowText: {
     fontFamily: 'InterSemiBold',
-    fontSize: 6,
+    fontSize: 8,
     letterSpacing: 1.2,
-    color: '#7C5318',
+    color: '#845916',
     fontWeight: '700',
   },
 
@@ -508,22 +510,22 @@ const styles = StyleSheet.create({
 
   title: {
     fontFamily: 'PlayfairSemiBold',
-    fontSize: 30,
-    lineHeight: 32,
+    fontSize: 27,
+    lineHeight: 30,
     fontWeight: '700',
     color: '#123D2B',
-    letterSpacing: 0.1,
+    letterSpacing: 0.2,
   },
 
   titleGold: {
-    color: '#C58F1D',
+    color: '#B8841E',
   },
 
   goldUnderline: {
-    width: 38,
+    width: 40,
     height: 2.5,
-    borderRadius: 1.5,
-    backgroundColor: '#C58F1D',
+    borderRadius: 2,
+    backgroundColor: '#C59A45',
     marginTop: 3,
   },
 
@@ -531,50 +533,50 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: 'rgba(255, 255, 255, 0.94)',
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 18,
-    borderWidth: 1.2,
-    borderColor: '#E2DCD2',
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#D5E1D2',
     shadowColor: '#123D2B',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
-    shadowRadius: 2,
+    shadowRadius: 3,
     elevation: 1,
   },
 
   viewAllBtnPressed: {
-    opacity: 0.82,
+    opacity: 0.84,
     transform: [{ scale: 0.96 }],
   },
 
   viewAllText: {
     fontFamily: 'InterSemiBold',
     fontSize: 11.5,
-    color: '#113B29',
+    color: '#123D2B',
     fontWeight: '700',
   },
 
   scrollContent: {
     paddingHorizontal: 14,
     paddingBottom: 2,
-    gap: 12,
+    gap: 10,
     zIndex: 1,
   },
 
   /* LUXURY PRODUCT CARD */
   card: {
-    width: 180,
+    width: 174,
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
-    borderWidth: 1.2,
-    borderColor: '#E8E3D8',
-    padding: 10,
+    borderWidth: 1,
+    borderColor: '#EAE1D2',
+    padding: 9,
     shadowColor: '#123D2B',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.07,
-    shadowRadius: 6,
+    shadowRadius: 8,
     elevation: 3,
     justifyContent: 'space-between',
   },
@@ -587,13 +589,16 @@ const styles = StyleSheet.create({
   /* IMAGE STAGE - CLEAN WARM IVORY STAGE */
   imageStage: {
     width: '100%',
-    height: 130,
-    backgroundColor: '#FAF7F2',
-    borderRadius: 14,
+    height: 124,
+    backgroundColor: '#F8F4EB',
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: '#F0E9DA',
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
-    marginBottom: 8,
+    marginBottom: 7,
+    overflow: 'hidden',
   },
 
   productImage: {
@@ -615,43 +620,50 @@ const styles = StyleSheet.create({
   },
 
   rankBadge: {
-    backgroundColor: '#C58F1D',
-    paddingHorizontal: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3.5,
+    backgroundColor: '#123D2B',
+    paddingHorizontal: 7.5,
     paddingVertical: 3,
-    borderRadius: 8,
-    shadowColor: '#C58F1D',
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#2B5B44',
+    shadowColor: '#123D2B',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.2,
     shadowRadius: 2,
-    elevation: 1,
+    elevation: 2,
   },
 
   rankBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 9.5,
+    color: '#FAF5EA',
+    fontSize: 9,
     letterSpacing: 0.3,
     fontWeight: '700',
     fontFamily: 'InterSemiBold',
   },
 
   discountBadge: {
-    backgroundColor: '#1B4D2B',
-    paddingHorizontal: 8,
+    backgroundColor: '#185233',
+    paddingHorizontal: 7.5,
     paddingVertical: 3,
-    borderRadius: 8,
-    shadowColor: '#1B4D2B',
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#2D6D49',
+    shadowColor: '#123D2B',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.2,
     shadowRadius: 2,
-    elevation: 1,
+    elevation: 2,
   },
 
   discountBadgeText: {
     color: '#FFFFFF',
-    fontSize: 9.5,
+    fontSize: 9,
     fontWeight: '700',
     fontFamily: 'InterSemiBold',
-    letterSpacing: 0.2,
+    letterSpacing: 0.25,
   },
 
   wishlistBtn: {
@@ -661,13 +673,13 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderWidth: 0.8,
-    borderColor: '#EFE7DA',
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    borderWidth: 1,
+    borderColor: '#EAE1D2',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 2,
-    shadowColor: '#000',
+    shadowColor: '#123D2B',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.08,
     shadowRadius: 2,
@@ -680,14 +692,14 @@ const styles = StyleSheet.create({
 
   /* CONTENT */
   content: {
-    paddingTop: 2,
+    paddingHorizontal: 1,
   },
 
   categoryTag: {
-    fontFamily: 'InterMedium',
-    fontSize: 9.5,
-    color: '#8A7B6B',
-    letterSpacing: 0.4,
+    fontFamily: 'InterSemiBold',
+    fontSize: 8.5,
+    color: '#8D7B63',
+    letterSpacing: 0.65,
     textTransform: 'uppercase',
     marginBottom: 2,
   },
@@ -695,18 +707,17 @@ const styles = StyleSheet.create({
   productName: {
     fontFamily: 'InterSemiBold',
     fontSize: 13,
-    lineHeight: 17,
+    lineHeight: 16.5,
     fontWeight: '700',
-    color: '#1A2E22',
-    minHeight: 34,
+    color: '#152C1F',
+    marginBottom: 6,
   },
 
   priceRatingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: -16,
-    marginBottom: 8,
+    marginBottom: 7,
   },
 
   priceRow: {
@@ -717,15 +728,15 @@ const styles = StyleSheet.create({
 
   price: {
     fontFamily: 'InterSemiBold',
-    fontSize: 15.5,
+    fontSize: 15,
     fontWeight: '800',
     color: '#123D2B',
   },
 
   comparePrice: {
     fontFamily: 'InterRegular',
-    fontSize: 11,
-    color: '#8E8A82',
+    fontSize: 10.5,
+    color: '#9A948A',
     textDecorationLine: 'line-through',
   },
 
@@ -733,17 +744,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2.5,
-    backgroundColor: '#FFF8E7',
-    paddingHorizontal: 6,
+    backgroundColor: '#FCF6E6',
+    paddingHorizontal: 5.5,
     paddingVertical: 2.5,
-    borderRadius: 6,
-    borderWidth: 0.8,
-    borderColor: '#F3E5C8',
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: '#EEDDB7',
   },
 
   ratingValue: {
     fontFamily: 'InterSemiBold',
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '700',
     color: '#123D2B',
   },
@@ -751,7 +762,7 @@ const styles = StyleSheet.create({
   reviewText: {
     fontFamily: 'InterMedium',
     fontSize: 9,
-    color: '#716F68',
+    color: '#76736A',
   },
 
   /* ACTION BUTTONS: DUAL ACTION (ADD / STEPPER + BUY NOW) */
@@ -760,7 +771,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     width: '100%',
-    marginTop: 2,
   },
 
   addBtn: {
@@ -772,12 +782,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
-    paddingHorizontal: 4,
+    paddingHorizontal: 5,
     shadowColor: '#123D2B',
     shadowOffset: { width: 0, height: 1.5 },
-    shadowOpacity: 0.12,
-    shadowRadius: 2,
-    elevation: 1.5,
+    shadowOpacity: 0.14,
+    shadowRadius: 3,
+    elevation: 2,
   },
 
   btnPressed: {
@@ -797,24 +807,24 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 32,
     borderRadius: 16,
-    borderWidth: 1.2,
-    borderColor: '#C58F1D',
-    backgroundColor: '#884129',
+    borderWidth: 1,
+    borderColor: '#DFC58B',
+    backgroundColor: '#FAF3E3',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
+    paddingHorizontal: 5,
   },
 
   buyNowBtnPressed: {
     opacity: 0.88,
-    backgroundColor: '#F3EADB',
+    backgroundColor: '#F2E5C9',
     transform: [{ scale: 0.98 }],
   },
 
   buyNowText: {
-    color: '#FFFFFF',
+    color: '#7C5318',
     fontSize: 10.5,
-    fontWeight: '700', 
+    fontWeight: '700',
     fontFamily: 'InterSemiBold',
     textAlign: 'center',
   },
@@ -823,7 +833,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7FBF7',
     borderWidth: 1.2,
     borderColor: '#123D2B',
     flexDirection: 'row',
@@ -836,7 +846,7 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: '#EAF3EC',
+    backgroundColor: '#E5F2E6',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -850,47 +860,59 @@ const styles = StyleSheet.create({
 
   /* VIEW ALL END CARD */
   viewAllEndCard: {
-    width: 130,
-    backgroundColor: '#FFFFFF',
+    width: 128,
+    backgroundColor: '#FCFBF7',
     borderRadius: 18,
-    borderWidth: 1.2,
-    borderColor: '#E8E3D8',
-    padding: 14,
+    borderWidth: 1,
+    borderColor: '#DCE6D8',
+    padding: 12,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#123D2B',
     shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.07,
+    shadowOpacity: 0.06,
     shadowRadius: 6,
-    elevation: 3,
+    elevation: 2,
   },
 
-  viewAllIconCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: '#123D2B',
+  viewAllIconRing: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: '#EAF4EA',
+    borderWidth: 1,
+    borderColor: '#CCE0CB',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
+  },
+
+  viewAllIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#123D2B',
+    alignItems: 'center',
+    justifyContent: 'center',
     shadowColor: '#123D2B',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.16,
     shadowRadius: 3,
     elevation: 2,
   },
 
   viewAllEndTitle: {
-    fontFamily: 'InterSemiBold',
-    fontSize: 13,
+    fontFamily: 'PlayfairSemiBold',
+    fontSize: 14.5,
     color: '#123D2B',
     fontWeight: '700',
   },
 
   viewAllEndSub: {
-    fontFamily: 'InterMedium',
-    fontSize: 10.5,
-    color: '#C58F1D',
+    fontFamily: 'InterSemiBold',
+    fontSize: 10,
+    letterSpacing: 0.4,
+    color: '#9C732B',
     marginTop: 2,
   },
 });

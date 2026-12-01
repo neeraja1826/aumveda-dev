@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { AppState, Platform } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { AppState, Modal, Platform } from 'react-native';
 import {
   Stack,
   useGlobalSearchParams,
@@ -7,6 +7,7 @@ import {
   useSegments,
 } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import * as SplashScreen from 'expo-splash-screen';
 
 import {
   AuthProvider,
@@ -20,10 +21,13 @@ import {
 import {
   WishlistProvider,
 } from '../src/context/WishlistContext';
+import AnimatedSplash from '../src/components/common/AnimatedSplash';
 import { getPostLoginRoute } from '../src/utils/authNavigation';
 import { getCustomerNotifications } from '../src/services/notificationService';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 if (Platform.OS !== 'web') {
   Notifications.setNotificationHandler({
@@ -198,12 +202,26 @@ function AppNavigator() {
 }
 
 export default function RootLayout() {
+  const [showSplash, setShowSplash] = useState(true);
+  const handleSplashFinish = useCallback(() => {
+    setShowSplash(false);
+  }, []);
+
   return (
     <SafeAreaProvider>
       <AuthProvider>
         <CartProvider>
           <WishlistProvider>
             <AppNavigator />
+            <Modal
+              visible={showSplash}
+              transparent
+              statusBarTranslucent
+              animationType="none"
+              onRequestClose={() => {}}
+            >
+              <AnimatedSplash onFinish={handleSplashFinish} />
+            </Modal>
           </WishlistProvider>
         </CartProvider>
       </AuthProvider>

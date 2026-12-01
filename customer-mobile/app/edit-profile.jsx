@@ -333,7 +333,7 @@ export default function EditProfileScreen() {
             </View>
           ) : (
             <View style={styles.formCard}>
-              <Text style={styles.label}>Full Name</Text>
+              <Text style={styles.label}>Full Name *</Text>
               <View style={styles.inputWrap}>
                 <Ionicons
                   name="person-outline"

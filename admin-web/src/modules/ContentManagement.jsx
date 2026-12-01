@@ -5016,7 +5016,7 @@ function WebMainPromoCreateModal({
             )}
             {imageError && <Alert type="error" message={imageError} />}
 
-            <FormField label="Heading">
+            <FormField label="Heading" required>
               <input
                 type="text"
                 name="title"
@@ -7156,7 +7156,7 @@ function HomepageCardsEditor({
                       fontWeight: 700,
                     }}
                   >
-                    Category
+                    Category *
                   </label>
                   <select
                     value={card.category_id}
@@ -7200,7 +7200,7 @@ function HomepageCardsEditor({
                       fontWeight: 700,
                     }}
                   >
-                    Title
+                    Title *
                   </label>
                   <input
                     value={card.title}
@@ -8001,7 +8001,7 @@ function ShopByNeedSectionEditor({
                   }}
                 >
                   <div>
-                    <label style={labelStyle}>Category</label>
+                    <label style={labelStyle}>Category *</label>
                     <select
                       value={card.category_id}
                       onChange={(event) =>
@@ -10326,7 +10326,7 @@ function CategoryCampaignManagement({
           </div>
 
           <label style={campaignLabelStyle} htmlFor="campaign-title">
-            Campaign Title
+            Campaign Title *
           </label>
           <input
             id="campaign-title"
@@ -10339,7 +10339,7 @@ function CategoryCampaignManagement({
           />
 
           <label style={campaignLabelStyle} htmlFor="campaign-category">
-            Category
+            Category *
           </label>
           <select
             id="campaign-category"
@@ -10357,7 +10357,7 @@ function CategoryCampaignManagement({
           </select>
 
           <label style={campaignLabelStyle}>
-            Campaign Image
+            Campaign Image{!editingId ? ' *' : ''}
           </label>
           <div
             style={{
@@ -11015,7 +11015,7 @@ function FAQManagement({ onBack }) {
             )}
 
             <label style={{ display: 'block', marginBottom: 15, color: '#344239', fontSize: 12, fontWeight: 700 }}>
-              Category
+              Category *
               <select
                 required
                 value={faqForm.category_id}
@@ -11032,7 +11032,7 @@ function FAQManagement({ onBack }) {
             </label>
 
             <label style={{ display: 'block', marginBottom: 15, color: '#344239', fontSize: 12, fontWeight: 700 }}>
-              Question
+              Question *
               <input
                 required
                 maxLength={500}
@@ -11044,7 +11044,7 @@ function FAQManagement({ onBack }) {
             </label>
 
             <label style={{ display: 'block', marginBottom: 15, color: '#344239', fontSize: 12, fontWeight: 700 }}>
-              Answer
+              Answer *
               <textarea
                 required
                 rows={5}

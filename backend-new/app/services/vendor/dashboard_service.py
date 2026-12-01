@@ -101,16 +101,35 @@ def get_vendor_dashboard(vendor_id: str) -> dict:
 
         payouts = payouts_response.data or []
 
+        bills_response = (
+            supabase_admin
+            .table("vendor_bills")
+            .select("id, vendor_payable, status")
+            .eq("vendor_id", vendor_id)
+            .eq("sent_to_vendor", True)
+            .execute()
+        )
+
+        bills = bills_response.data or []
+
         pending_payout_amount = sum(
             float(item.get("amount") or 0)
             for item in payouts
             if item.get("status") == "pending"
+        ) + sum(
+            float(item.get("vendor_payable") or 0)
+            for item in bills
+            if str(item.get("status") or "").strip().lower() != "paid"
         )
 
         paid_payout_amount = sum(
             float(item.get("amount") or 0)
             for item in payouts
             if item.get("status") == "paid"
+        ) + sum(
+            float(item.get("vendor_payable") or 0)
+            for item in bills
+            if str(item.get("status") or "").strip().lower() == "paid"
         )
 
         # -----------------------------------------------------

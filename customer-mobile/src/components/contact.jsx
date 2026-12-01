@@ -537,7 +537,7 @@ ${formData.message}
 
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>
-              NAME
+              NAME *
             </Text>
 
             <TextInput
@@ -556,7 +556,7 @@ ${formData.message}
 
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>
-              EMAIL
+              EMAIL *
             </Text>
 
             <TextInput
@@ -613,7 +613,7 @@ ${formData.message}
 
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>
-              MESSAGE
+              MESSAGE *
             </Text>
 
             <TextInput

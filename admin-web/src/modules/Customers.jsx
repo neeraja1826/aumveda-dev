@@ -724,7 +724,7 @@ export default function Customers() {
             {editingCustomer ? (
               <form className="customer-edit-form" onSubmit={saveCustomer}>
                 <label>
-                  Full name
+                  Full name *
                   <input
                     value={customerForm.full_name}
                     onChange={(event) =>

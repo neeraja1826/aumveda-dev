@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Boxes, Image, RefreshCw, Save, Settings as SettingsIcon } from 'lucide-react';
+import {
+  Boxes,
+  Image,
+  Info,
+  RefreshCw,
+  Save,
+  Search,
+  Settings as SettingsIcon,
+} from 'lucide-react';
 
-import { AyurvedicHeroBanner } from '../components/AyurvedicDoodles.jsx';
 import {
   getSiteSettings,
   updateSiteSetting,
@@ -247,23 +254,28 @@ export default function Settings() {
 
   return (
     <section className="module-page settings-page">
-      <AyurvedicHeroBanner
-        eyebrow="SITE CONFIGURATION"
-        title="Settings"
-        description="Manage brand identity and the default inventory alert threshold."
-        badgeText="Editable"
-        doodle="leaf"
-      >
-        <button
-          type="button"
-          className="secondary-button"
-          onClick={handleRefresh}
-          disabled={loading || Boolean(savingKey)}
-        >
-          <RefreshCw size={15} />
-          Refresh
-        </button>
-      </AyurvedicHeroBanner>
+      <div className="settings-hero">
+        <div className="settings-hero-copy">
+          <span>SITE CONFIGURATION</span>
+          <h2>Site Settings</h2>
+          <p>Manage your brand, site identity and key configurations.</p>
+        </div>
+        <div className="settings-hero-actions">
+          <span className="settings-hero-badge">
+            <span />
+            Editable
+          </span>
+          <button
+            type="button"
+            className="settings-hero-refresh"
+            onClick={handleRefresh}
+            disabled={loading || Boolean(savingKey)}
+          >
+            <RefreshCw size={15} />
+            Refresh
+          </button>
+        </div>
+      </div>
 
       {error && <div className="error-state" role="alert">{error}</div>}
       {success && <div className="settings-success" role="status">{success}</div>}
@@ -284,7 +296,7 @@ export default function Settings() {
 
               <form className="settings-form" onSubmit={handleSaveBranding}>
                 <label>
-                  Site name
+                  Site name *
                   <input
                     type="text"
                     maxLength={100}
@@ -382,7 +394,7 @@ export default function Settings() {
 
               <form className="settings-form" onSubmit={handleSaveThreshold}>
                 <label>
-                  Low-stock threshold
+                  Low-stock threshold *
                   <div className="threshold-input-wrap">
                     <input
                       type="number"
@@ -429,13 +441,16 @@ export default function Settings() {
                   <p>{otherSettings.length} other settings loaded from site configuration.</p>
                 </div>
               </div>
-              <input
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search settings"
-                aria-label="Search other settings"
-              />
+              <label className="other-settings-search">
+                <Search size={15} aria-hidden="true" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search settings..."
+                  aria-label="Search other settings"
+                />
+              </label>
             </div>
 
             {otherSettings.length ? (
@@ -452,6 +467,7 @@ export default function Settings() {
               </div>
             ) : (
               <p className="settings-empty">
+                <Info size={17} />
                 {search
                   ? 'No other settings match your search.'
                   : 'There are no additional site settings.'}
@@ -462,19 +478,104 @@ export default function Settings() {
       )}
 
       <style>{`
-        .settings-page { align-content: start; gap: 18px; }
+        .settings-page { align-content: start; gap: 14px; }
+        .settings-hero {
+          position: relative;
+          display: flex;
+          min-height: 94px;
+          align-items: center;
+          justify-content: space-between;
+          gap: 18px;
+          overflow: hidden;
+          padding: 12px 24px;
+          border: 1px solid #dfead6;
+          border-radius: 14px;
+          background:
+            radial-gradient(ellipse at 76% 115%, rgba(196, 228, 158, .62), transparent 38%),
+            linear-gradient(105deg, #f3f8e9 0%, #fbfff6 50%, #e5f1d7 100%);
+          box-shadow: 0 3px 12px rgba(34, 76, 43, .06);
+        }
+        .settings-hero-copy,
+        .settings-hero-actions {
+          position: relative;
+          z-index: 1;
+        }
+        .settings-hero-copy { min-width: 0; }
+        .settings-hero-copy > span {
+          display: block;
+          margin-bottom: 3px;
+          color: #345b37;
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: .08em;
+        }
+        .settings-hero-copy h2 {
+          margin: 0;
+          color: #173e2c;
+          font-family: Georgia, "Times New Roman", serif;
+          font-size: 25px;
+          line-height: 1.12;
+        }
+        .settings-hero-copy p {
+          margin: 4px 0 0;
+          color: #39483c;
+          font-size: 12px;
+        }
+        .settings-hero-actions {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+        }
+        .settings-hero-badge {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          padding: 9px 13px;
+          border: 1px solid #e6eee0;
+          border-radius: 999px;
+          background: rgba(255, 255, 255, .92);
+          box-shadow: 0 3px 10px rgba(29, 65, 43, .08);
+          color: #315b3b;
+          font-size: 11px;
+          font-weight: 700;
+          white-space: nowrap;
+        }
+        .settings-hero-badge > span {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: #18a34a;
+        }
+        .settings-hero-refresh {
+          display: inline-flex;
+          min-height: 36px;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
+          padding: 0 15px;
+          border: 1px solid #075c32;
+          border-radius: 999px;
+          background: #08733d;
+          box-shadow: 0 4px 10px rgba(8, 84, 45, .16);
+          color: #fff;
+          cursor: pointer;
+          font: inherit;
+          font-size: 12px;
+          font-weight: 700;
+        }
+        .settings-hero-refresh:disabled { cursor: not-allowed; opacity: .65; }
         .settings-grid {
           display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 16px;
+          grid-template-columns: minmax(0, 1.23fr) minmax(0, 1fr);
+          gap: 12px;
         }
         .settings-card {
           min-width: 0;
-          padding: 20px;
+          padding: 14px;
           background: #fff;
           border: 1px solid #e3e9e0;
-          border-radius: 16px;
-          box-shadow: 0 6px 20px rgba(18, 61, 43, .04);
+          border-radius: 13px;
+          box-shadow: 0 4px 14px rgba(18, 61, 43, .045);
         }
         .settings-card-heading {
           display: flex;
@@ -504,29 +605,30 @@ export default function Settings() {
         }
         .settings-form {
           display: grid;
-          gap: 14px;
-          margin-top: 20px;
+          gap: 9px;
+          margin-top: 14px;
         }
         .settings-form label {
           display: grid;
-          gap: 7px;
+          gap: 5px;
           color: #4e5e54;
-          font-size: 12px;
+          font-size: 11px;
           font-weight: 600;
         }
-        .settings-form input {
+        .settings-page .settings-form input:not([type='file']) {
           box-sizing: border-box;
           width: 100%;
-          min-height: 42px;
-          padding: 0 12px;
+          min-height: 32px;
+          padding: 0 10px;
           border: 1px solid #d5e0d1;
-          border-radius: 9px;
+          border-radius: 8px;
           background: #fff;
           color: #26352d;
           font: inherit;
-          font-size: 13px;
+          font-size: 11px;
         }
-        .settings-form input:focus, .other-settings-heading input:focus {
+        .settings-page .settings-form input:not([type='file']):focus,
+        .settings-page .other-settings-heading input:focus {
           border-color: #397453;
           outline: 3px solid rgba(57, 116, 83, .12);
         }
@@ -534,25 +636,26 @@ export default function Settings() {
           display: flex;
           align-items: center;
           flex-wrap: wrap;
-          gap: 12px;
-          padding: 12px;
+          gap: 10px;
+          min-height: 44px;
+          padding: 7px 10px;
           border: 1px dashed #cbd9c7;
-          border-radius: 10px;
+          border-radius: 9px;
           background: #fafcf9;
         }
         .settings-logo-preview {
-          width: 64px;
-          height: 48px;
+          width: 48px;
+          height: 40px;
           object-fit: contain;
-          padding: 5px;
+          padding: 3px;
           border: 1px solid #e3e9e0;
-          border-radius: 8px;
+          border-radius: 7px;
           background: #fff;
         }
         .settings-gallery-button {
           position: relative;
           display: inline-flex !important;
-          min-height: 36px;
+          min-height: 32px;
           align-items: center;
           gap: 7px !important;
           padding: 0 11px;
@@ -561,7 +664,7 @@ export default function Settings() {
           background: #fff;
           color: #355b43 !important;
           cursor: pointer;
-          font-size: 11px !important;
+          font-size: 10px !important;
         }
         .settings-gallery-button input {
           position: absolute;
@@ -588,21 +691,24 @@ export default function Settings() {
           align-items: center;
           justify-content: space-between;
           flex-wrap: wrap;
-          gap: 12px;
-          padding-top: 4px;
+          gap: 10px;
+          padding-top: 1px;
         }
         .settings-form-footer > span {
           color: #839087;
-          font-size: 11px;
+          font-size: 10px;
         }
         .settings-form-footer .primary-button {
           display: inline-flex;
           align-items: center;
           gap: 7px;
+          min-height: 33px;
+          padding: 0 13px;
+          font-size: 11px;
         }
         .threshold-input-wrap {
           position: relative;
-          max-width: 220px;
+          max-width: 200px;
         }
         .threshold-input-wrap input { padding-right: 58px; }
         .threshold-input-wrap span {
@@ -628,19 +734,31 @@ export default function Settings() {
           align-items: center;
           justify-content: space-between;
           flex-wrap: wrap;
-          gap: 14px;
-          padding: 18px 20px;
+          gap: 12px;
+          padding: 13px 18px;
           border-bottom: 1px solid #edf0eb;
         }
-        .other-settings-heading input {
+        .other-settings-search {
+          position: relative;
+          display: flex;
+          width: min(220px, 100%);
+          align-items: center;
+          color: #315b3b;
+        }
+        .other-settings-search > svg {
+          position: absolute;
+          left: 10px;
+          pointer-events: none;
+        }
+        .settings-page .other-settings-heading input {
           box-sizing: border-box;
-          width: min(260px, 100%);
-          min-height: 40px;
-          padding: 0 12px;
+          width: 100%;
+          min-height: 34px;
+          padding: 0 10px 0 32px;
           border: 1px solid #d5e0d1;
-          border-radius: 9px;
+          border-radius: 999px;
           font: inherit;
-          font-size: 12px;
+          font-size: 11px;
         }
         .other-settings-list { display: grid; }
         .other-setting-row {
@@ -670,15 +788,30 @@ export default function Settings() {
           overflow-wrap: anywhere;
         }
         .settings-empty {
+          display: flex;
+          align-items: center;
+          gap: 10px;
           margin: 0;
-          padding: 22px 20px;
-          color: #78857c;
-          font-size: 12px;
+          padding: 12px 14px;
+          border: 1px solid #dfe5eb;
+          border-radius: 8px;
+          background: #f8fafc;
+          color: #56616b;
+          font-size: 11px;
+        }
+        .other-settings-card > .settings-empty {
+          margin: 12px 14px 14px;
         }
         @media (max-width: 760px) {
           .settings-grid { grid-template-columns: 1fr; }
+          .settings-hero { padding: 14px 16px; }
         }
         @media (max-width: 520px) {
+          .settings-hero {
+            align-items: flex-start;
+            flex-direction: column;
+          }
+          .settings-hero-actions { width: 100%; justify-content: space-between; }
           .settings-card { padding: 16px; }
           .other-setting-row { grid-template-columns: 1fr; gap: 10px; }
         }

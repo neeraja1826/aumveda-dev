@@ -1998,7 +1998,7 @@ function SelectedProductDetails({
               }}
             >
               <label htmlFor="vendor-product-rejection-reason">
-                Message to vendor
+                Message to vendor *
               </label>
               <textarea
                 id="vendor-product-rejection-reason"

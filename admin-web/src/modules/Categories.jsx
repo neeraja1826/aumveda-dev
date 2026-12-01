@@ -658,7 +658,7 @@ async function handleDeleteCategory(category) {
             <form className="category-form" onSubmit={handleSubmit}>
               <div className="category-form-grid">
                 <label>
-                  <span>Category Name</span>
+                  <span>Category Name *</span>
                   <input
                     autoFocus
                     value={form.name}
@@ -672,7 +672,7 @@ async function handleDeleteCategory(category) {
                 </label>
 
                 <label>
-                  <span>Slug</span>
+                  <span>Slug *</span>
                   <input
                     value={form.slug}
                     onChange={(event) =>

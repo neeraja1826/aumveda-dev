@@ -1,33 +1,84 @@
-
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { View, Text, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCart } from '../../src/context/CartContext';
+
+function TabIcon({ name, focused, color, badgeCount }) {
+  return (
+    <View style={styles.iconContainer}>
+      <Ionicons name={name} size={18} color={color} />
+
+      {badgeCount > 0 && (
+        <View style={[styles.cartBadge, focused && styles.cartBadgeActive]}>
+          <Text
+            style={[
+              styles.cartBadgeText,
+              focused && styles.cartBadgeTextActive,
+            ]}
+          >
+            {badgeCount > 99 ? '99+' : badgeCount}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
 
 export default function TabsLayout() {
   const { cartCount } = useCart();
+  const insets = useSafeAreaInsets();
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: '#123D2B',
-        tabBarInactiveTintColor: '#716F68',
+        sceneStyle: { backgroundColor: '#F5F1E8' },
+        tabBarActiveTintColor: '#FFFFFF',
+        tabBarInactiveTintColor: '#1F2C22',
+        tabBarActiveBackgroundColor: '#1C4821',
         tabBarShowLabel: true,
         tabBarStyle: {
           display: 'flex',
-          backgroundColor: '#FFFFFF',
+          position: 'absolute',
+          start: 20,
+          end: 20,
+          left: 20,
+          right: 20,
+          bottom: Math.max(insets.bottom, 10),
+          backgroundColor: '#FAF4EA',
+          borderRadius: 29,
+          borderWidth: 1,
           borderTopWidth: 1,
-          borderTopColor: '#EBE5D8',
-          height: 65,
-          paddingTop: 6,
-          paddingBottom: 6,
+          borderColor: '#EAE1D2',
+          borderTopColor: '#EAE1D2',
+          height: 58,
+          paddingTop: 0,
+          paddingBottom: 0,
+          paddingHorizontal: 8,
           elevation: 8,
+          shadowColor: '#123D2B',
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.1,
+          shadowRadius: 10,
+        },
+        tabBarItemStyle: {
+          borderRadius: 24,
+          overflow: 'hidden',
+          marginHorizontal: 3,
+          marginVertical: 5,
+          justifyContent: 'center',
+        },
+        tabBarIconStyle: {
+          marginTop: 0,
+          marginBottom: 0,
         },
         tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '500',
+          fontFamily: 'InterMedium',
+          fontSize: 10,
+          lineHeight: 12,
+          marginTop: 2,
         },
       }}
     >
@@ -35,10 +86,10 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: 'Home',
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon
               name={focused ? 'home' : 'home-outline'}
-              size={size}
+              focused={focused}
               color={color}
             />
           ),
@@ -50,10 +101,10 @@ export default function TabsLayout() {
         options={{
           title: 'Products',
           tabBarStyle: { display: 'none' },
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon
               name={focused ? 'grid' : 'grid-outline'}
-              size={size}
+              focused={focused}
               color={color}
             />
           ),
@@ -64,22 +115,13 @@ export default function TabsLayout() {
         name="cart"
         options={{
           title: 'Cart',
-          tabBarIcon: ({ color, size, focused }) => (
-            <View style={styles.cartIconContainer}>
-              <Ionicons
-                name={focused ? 'cart' : 'cart-outline'}
-                size={size}
-                color={color}
-              />
-
-              {cartCount > 0 && (
-                <View style={styles.cartBadge}>
-                  <Text style={styles.cartBadgeText}>
-                    {cartCount > 99 ? '99+' : cartCount}
-                  </Text>
-                </View>
-              )}
-            </View>
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon
+              name={focused ? 'cart' : 'cart-outline'}
+              focused={focused}
+              color={color}
+              badgeCount={cartCount}
+            />
           ),
         }}
       />
@@ -88,10 +130,10 @@ export default function TabsLayout() {
         name="profile"
         options={{
           title: 'Profile',
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon
               name={focused ? 'person' : 'person-outline'}
-              size={size}
+              focused={focused}
               color={color}
             />
           ),
@@ -102,27 +144,37 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  cartIconContainer: {
+  iconContainer: {
     position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cartBadge: {
     position: 'absolute',
-    top: -7,
+    top: -5,
     right: -11,
-    minWidth: 17,
-    height: 17,
-    borderRadius: 9,
-    backgroundColor: '#173F1D',
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#1C4821',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 4,
-    borderWidth: 1,
-    borderColor: '#FFFFFF',
+    paddingHorizontal: 3,
+    borderWidth: 1.2,
+    borderColor: '#FAF4EA',
+  },
+  cartBadgeActive: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#1C4821',
   },
   cartBadgeText: {
     color: '#FFFFFF',
+    fontFamily: 'InterSemiBold',
     fontSize: 9,
     fontWeight: '700',
     textAlign: 'center',
+  },
+  cartBadgeTextActive: {
+    color: '#1C4821',
   },
 });

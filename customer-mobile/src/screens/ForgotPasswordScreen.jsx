@@ -133,7 +133,7 @@ export default function ForgotPasswordScreen() {
             <View style={styles.form}>
 
               <AppTextInput
-                label="Email Address"
+                label="Email Address *"
                 value={email}
                 onChangeText={setEmail}
                 placeholder="Enter your email"

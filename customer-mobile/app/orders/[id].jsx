@@ -955,7 +955,7 @@ export default function OrderDetailsScreen() {
                           </View>
 
                           <Text style={styles.formLabel}>
-                            QUANTITY (MAX {quantity})
+                            QUANTITY (MAX {quantity}) *
                           </Text>
                           <TextInput
                             value={returnQuantity}
@@ -967,7 +967,7 @@ export default function OrderDetailsScreen() {
                             placeholderTextColor="#8F8D85"
                           />
 
-                          <Text style={styles.formLabel}>REASON</Text>
+                          <Text style={styles.formLabel}>REASON *</Text>
                           <View style={styles.reasonChoices}>
                             {[
                               {

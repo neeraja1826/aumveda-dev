@@ -541,7 +541,7 @@ function ProductDetailsView({
           }}
         >
           <label htmlFor="product-rejection-reason">
-            Message to vendor
+            Message to vendor *
           </label>
           <textarea
             id="product-rejection-reason"
@@ -2097,7 +2097,7 @@ async function saveProduct(event) {
                 <div className="product-form-grid">
                   {!editingId && (
                     <label>
-                      Vendor
+                      Vendor *
                       <select
                         value={form.vendor_id}
                         onChange={(event) =>
@@ -2128,7 +2128,7 @@ async function saveProduct(event) {
                   )}
 
                   <label>
-                    Category
+                    Category *
                     <select
                       value={form.category_id}
                       onChange={(event) =>
@@ -2155,7 +2155,7 @@ async function saveProduct(event) {
                   </label>
 
                   <label>
-                    Product name
+                    Product name *
                     <input
                       value={form.name}
                       onChange={(event) => {
@@ -2175,7 +2175,7 @@ async function saveProduct(event) {
                   </label>
 
                   <label>
-                    Slug
+                    Slug *
                     <input
                       value={form.slug}
                       onChange={(event) =>
@@ -2503,7 +2503,7 @@ async function saveProduct(event) {
                               </select>
                             </label>
                             <label>
-                              Quantity
+                              Quantity *
                               <input
                                 type="number"
                                 min="1"

@@ -962,7 +962,7 @@ export default function Coupons() {
                 </label>
 
                 <label className="coupon-field">
-                  Uses per customer
+                  Uses per customer *
                   <input
                     type="number"
                     min="1"

@@ -126,11 +126,14 @@ export default function RegisterScreen() {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <KeyboardAvoidingView
         style={styles.container}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
+          style={styles.container}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
           showsVerticalScrollIndicator={false}
           bounces={false}
         >
@@ -212,7 +215,7 @@ export default function RegisterScreen() {
                 {/* FULL NAME */}
                 <View style={styles.labelRow}>
                   <Ionicons name="person-outline" size={15} color="#123D2B" />
-                  <Text style={styles.inputLabel}>Full Name</Text>
+                  <Text style={styles.inputLabel}>Full Name *</Text>
                 </View>
 
                 <View style={styles.inputContainer}>
@@ -239,7 +242,7 @@ export default function RegisterScreen() {
                 {/* EMAIL ADDRESS */}
                 <View style={[styles.labelRow, styles.fieldSpacing]}>
                   <Ionicons name="mail-outline" size={15} color="#123D2B" />
-                  <Text style={styles.inputLabel}>Email Address</Text>
+                  <Text style={styles.inputLabel}>Email Address *</Text>
                 </View>
 
                 <View style={styles.inputContainer}>
@@ -267,7 +270,7 @@ export default function RegisterScreen() {
                 {/* PASSWORD */}
                 <View style={[styles.labelRow, styles.fieldSpacing]}>
                   <Ionicons name="lock-closed-outline" size={15} color="#123D2B" />
-                  <Text style={styles.inputLabel}>Password</Text>
+                  <Text style={styles.inputLabel}>Password *</Text>
                 </View>
 
                 <View style={styles.inputContainer}>
@@ -426,6 +429,7 @@ const styles = StyleSheet.create({
 
   content: {
     flexGrow: 1,
+    paddingBottom: 32,
     backgroundColor: '#FAF6F0',
   },
 
