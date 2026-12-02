@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { AppState, Modal, Platform } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Platform, StyleSheet, View } from 'react-native';
 import {
   Stack,
   useGlobalSearchParams,
@@ -8,6 +8,18 @@ import {
 } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
+import { useFonts } from 'expo-font';
+import {
+  PlayfairDisplay_400Regular,
+  PlayfairDisplay_500Medium,
+  PlayfairDisplay_600SemiBold,
+  PlayfairDisplay_500Medium_Italic,
+} from '@expo-google-fonts/playfair-display';
+import {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+} from '@expo-google-fonts/inter';
 
 import {
   AuthProvider,
@@ -22,12 +34,17 @@ import {
   WishlistProvider,
 } from '../src/context/WishlistContext';
 import AnimatedSplash from '../src/components/common/AnimatedSplash';
+import LoadingScreen from '../src/components/common/LoadingScreen';
+import StartupStatusScreen from '../src/components/common/StartupStatusScreen';
 import { getPostLoginRoute } from '../src/utils/authNavigation';
 import { getCustomerNotifications } from '../src/services/notificationService';
+import { getHomeData } from '../src/services/homeService';
+import { checkInternetConnection } from '../src/utils/network';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+SplashScreen.setOptions({ duration: 0, fade: false });
 
 if (Platform.OS !== 'web') {
   Notifications.setNotificationHandler({
@@ -180,15 +197,6 @@ function AppNavigator() {
     }
   }, [loading, isAuthenticated, segments, router, params.returnTo]);
 
-
-  // --------------------------------------------
-  // WAIT FOR SESSION RESTORATION
-  // --------------------------------------------
-
-  if (loading) {
-    return null;
-  }
-
   return (
     <>
       <NotificationSoundListener />
@@ -201,30 +209,179 @@ function AppNavigator() {
   );
 }
 
-export default function RootLayout() {
-  const [showSplash, setShowSplash] = useState(true);
-  const handleSplashFinish = useCallback(() => {
-    setShowSplash(false);
+function RootStartupController() {
+  const {
+    loading: authLoading,
+    token,
+    restoreSession,
+  } = useAuth();
+
+  const [fontsLoaded, fontError] = useFonts({
+    PlayfairRegular: PlayfairDisplay_400Regular,
+    PlayfairMedium: PlayfairDisplay_500Medium,
+    PlayfairSemiBold: PlayfairDisplay_600SemiBold,
+    PlayfairItalic: PlayfairDisplay_500Medium_Italic,
+    InterRegular: Inter_400Regular,
+    InterMedium: Inter_500Medium,
+    InterSemiBold: Inter_600SemiBold,
+  });
+
+  const [bootstrapStatus, setBootstrapStatus] = useState('checking');
+  const [startupCompleted, setStartupCompleted] = useState(false);
+  const [splashEnded, setSplashEnded] = useState(false);
+  const [splashDismissed, setSplashDismissed] = useState(false);
+
+  const runIdRef = useRef(0);
+  const mountedRef = useRef(true);
+  const tokenRef = useRef(token);
+
+  useEffect(() => {
+    tokenRef.current = token;
+  }, [token]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
 
+  const fontsReady = fontsLoaded || Boolean(fontError);
+  const fontsReadyRef = useRef(fontsReady);
+  const authLoadingRef = useRef(authLoading);
+
+  useEffect(() => {
+    fontsReadyRef.current = fontsReady;
+  }, [fontsReady]);
+
+  useEffect(() => {
+    authLoadingRef.current = authLoading;
+  }, [authLoading]);
+
+  const executeBootstrap = useCallback(
+    async ({ isRetry = false } = {}) => {
+      const runId = ++runIdRef.current;
+
+      const online = await checkInternetConnection();
+      if (!mountedRef.current || runId !== runIdRef.current) return;
+
+      if (!online) {
+        setBootstrapStatus('offline');
+        return;
+      }
+
+      if (isRetry) {
+        try {
+          await restoreSession();
+        } catch (error) {
+          console.error('Retry session restore error:', error);
+        }
+        if (!mountedRef.current || runId !== runIdRef.current) return;
+      }
+
+      try {
+        await getHomeData({
+          token: tokenRef.current,
+          forceRefresh: isRetry,
+          throwOnError: true,
+          timeoutMs: 12000,
+        });
+        if (!mountedRef.current || runId !== runIdRef.current) return;
+        setBootstrapStatus('ok');
+        if (isRetry && !authLoadingRef.current && fontsReadyRef.current) {
+          setStartupCompleted(true);
+        }
+      } catch (error) {
+        console.error('Startup initialization error:', error);
+        const stillOnline = await checkInternetConnection();
+        if (!mountedRef.current || runId !== runIdRef.current) return;
+        setBootstrapStatus(stillOnline ? 'error' : 'offline');
+      }
+    },
+    [restoreSession],
+  );
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void executeBootstrap({ isRetry: false });
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [executeBootstrap]);
+
+  const initState = startupCompleted
+    ? 'ready'
+    : bootstrapStatus === 'offline'
+      ? 'offline'
+      : bootstrapStatus === 'error'
+        ? 'error'
+        : bootstrapStatus === 'ok' && !authLoading && fontsReady
+          ? 'ready'
+          : 'initializing';
+
+  const handleVideoEnd = useCallback(() => {
+    setSplashEnded(true);
+  }, []);
+
+  const handleSplashDismissed = useCallback(() => {
+    if (initState === 'ready') {
+      setStartupCompleted(true);
+    }
+    setSplashDismissed(true);
+  }, [initState]);
+
+  const handleRetry = useCallback(() => {
+    setBootstrapStatus('checking');
+    void executeBootstrap({ isRetry: true });
+  }, [executeBootstrap]);
+
+  return (
+    <View style={styles.root}>
+      {initState === 'ready' ? (
+        <AppNavigator />
+      ) : (splashEnded || splashDismissed) &&
+        (initState === 'offline' || initState === 'error') ? (
+        <StartupStatusScreen type={initState} onRetry={handleRetry} />
+      ) : splashDismissed ? (
+        <LoadingScreen />
+      ) : null}
+
+      {!splashDismissed && (
+        <View style={styles.splashOverlay} pointerEvents="auto">
+          <AnimatedSplash
+            onVideoEnd={handleVideoEnd}
+            onDismissed={handleSplashDismissed}
+            isReadyToExit={initState !== 'initializing'}
+            showLoader={splashEnded && initState === 'initializing'}
+          />
+        </View>
+      )}
+    </View>
+  );
+}
+
+export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
         <CartProvider>
           <WishlistProvider>
-            <AppNavigator />
-            <Modal
-              visible={showSplash}
-              transparent
-              statusBarTranslucent
-              animationType="none"
-              onRequestClose={() => {}}
-            >
-              <AnimatedSplash onFinish={handleSplashFinish} />
-            </Modal>
+            <RootStartupController />
           </WishlistProvider>
         </CartProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  splashOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 9999,
+    elevation: 9999,
+    backgroundColor: '#FFFFFF',
+  },
+});

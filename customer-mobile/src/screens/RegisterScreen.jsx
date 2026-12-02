@@ -158,13 +158,13 @@ export default function RegisterScreen() {
             />
 
             <View style={styles.heroContent}>
-              {/* GOLD LOTUS EMBLEM */}
-              <MaterialCommunityIcons
-                name="flower-tulip-outline"
-                size={38}
-                color="#E5BD69"
-                style={styles.brandMark}
-              />
+              <View style={styles.brandLogoWrap}>
+                <Image
+                  source={require('../../assets/aumveda-auth-logo.jpg')}
+                  style={styles.brandLogoImage}
+                  resizeMode="cover"
+                />
+              </View>
 
               {/* BRAND TITLE WITH REGISTERED MARK */}
               <View style={styles.brandRow}>
@@ -453,6 +453,20 @@ const styles = StyleSheet.create({
 
   brandMark: {
     marginBottom: 4,
+  },
+
+  brandLogoWrap: {
+    width: 50,
+    height: 50,
+    borderRadius: 14,
+    overflow: 'hidden',
+    backgroundColor: '#FEF3ED',
+    marginBottom: 8,
+  },
+
+  brandLogoImage: {
+    width: '100%',
+    height: '100%',
   },
 
   brandRow: {

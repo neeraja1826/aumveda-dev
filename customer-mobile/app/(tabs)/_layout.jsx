@@ -39,6 +39,7 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: '#1F2C22',
         tabBarActiveBackgroundColor: '#1C4821',
         tabBarShowLabel: true,
+        tabBarAllowFontScaling: false,
         tabBarStyle: {
           display: 'flex',
           position: 'absolute',
@@ -56,7 +57,7 @@ export default function TabsLayout() {
           height: 58,
           paddingTop: 0,
           paddingBottom: 0,
-          paddingHorizontal: 8,
+          paddingHorizontal: 6,
           elevation: 8,
           shadowColor: '#123D2B',
           shadowOffset: { width: 0, height: 4 },
@@ -66,20 +67,26 @@ export default function TabsLayout() {
         tabBarItemStyle: {
           borderRadius: 24,
           overflow: 'hidden',
-          marginHorizontal: 3,
+          marginHorizontal: 2,
           marginVertical: 5,
+          paddingHorizontal: 0,
           justifyContent: 'center',
         },
         tabBarIconStyle: {
           marginTop: 0,
           marginBottom: 0,
         },
-        tabBarLabelStyle: {
-          fontFamily: 'InterMedium',
-          fontSize: 10,
-          lineHeight: 12,
-          marginTop: 2,
-        },
+        tabBarLabel: ({ color, children }) => (
+          <Text
+            allowFontScaling={false}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            style={[styles.tabLabel, { color }]}
+          >
+            {children}
+          </Text>
+        ),
       }}
     >
       <Tabs.Screen
@@ -144,6 +151,14 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
+  tabLabel: {
+    fontFamily: 'InterMedium',
+    fontSize: 10,
+    lineHeight: 13,
+    marginTop: 2,
+    width: '100%',
+    textAlign: 'center',
+  },
   iconContainer: {
     position: 'relative',
     alignItems: 'center',

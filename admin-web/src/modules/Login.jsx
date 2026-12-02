@@ -65,9 +65,11 @@ export default function Login({ onLogin }) {
         }
         .aum-login-logo {
           display: block;
-          width: 160px;
-          max-width: 70%;
-          height: auto;
+          width: 84px;
+          height: 84px;
+          border-radius: 18px;
+          object-fit: cover;
+          box-shadow: 0 4px 14px rgba(20, 63, 44, 0.08);
         }
         .aum-login-card {
           width: 100%;
@@ -190,7 +192,7 @@ export default function Login({ onLogin }) {
         <div className="aum-login-header">
           <img
             className="aum-login-logo"
-            src="/aumveda-logo.png"
+            src="/aumveda-auth-logo.jpg"
             alt="Aumveda Wellness LLP"
           />
         </div>

@@ -39,6 +39,7 @@ import {
 } from '@expo-google-fonts/inter';
 
 import {
+  getCachedHomeData,
   getHomeData,
 } from '../../src/services/homeService';
 import { getBuyAgainProducts } from '../../src/services/orderService';
@@ -143,25 +144,30 @@ export default function HomeScreen() {
   // HOME DATA
   // ============================================================
 
-  const [data, setData] = useState({
-    hero: null,
-    categories: [],
-    featuredProducts: [],
-    bundles: [],
-    decorations: [],
+  const [initialCache] = useState(() => getCachedHomeData());
 
-    // App promotional banners
-    banners: [],
+  const [data, setData] = useState(
+    () =>
+      initialCache || {
+        hero: null,
+        categories: [],
+        featuredProducts: [],
+        bundles: [],
+        decorations: [],
 
-    // Category promotional banners
-    categoryBanners: [],
+        // App promotional banners
+        banners: [],
 
-    // Other home sections
-    coupons: [],
-    newArrivals: [],
-    categoryCampaigns: [],
-    homeSections: [],
-  });
+        // Category promotional banners
+        categoryBanners: [],
+
+        // Other home sections
+        coupons: [],
+        newArrivals: [],
+        categoryCampaigns: [],
+        homeSections: [],
+      }
+  );
 
 
   // ============================================================
@@ -304,7 +310,7 @@ export default function HomeScreen() {
   // LOADING
   // ============================================================
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialCache);
 
 
   // ============================================================
@@ -444,12 +450,17 @@ export default function HomeScreen() {
 
   if (!fontsLoaded) {
     return (
-      <SafeAreaView style={styles.safeArea}>
-        <View style={styles.container}>
-          <Text style={{ padding: 20, color: '#333' }}>
-            Loading fonts...
-          </Text>
-        </View>
+      <SafeAreaView
+        style={[
+          styles.safeArea,
+          {
+            backgroundColor:
+              activeHeaderTheme.statusBarColor,
+          },
+        ]}
+        edges={['top', 'bottom']}
+      >
+        <LoadingScreen />
         <FAQChatbot />
       </SafeAreaView>
     );

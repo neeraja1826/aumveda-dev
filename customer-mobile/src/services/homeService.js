@@ -19,9 +19,18 @@ let homeCache = null;
 let homeCacheTime = 0;
 let homeRequest = null;
 
+export function getCachedHomeData() {
+  if (homeCache && Date.now() - homeCacheTime < HOME_CACHE_TTL) {
+    return homeCache;
+  }
+  return null;
+}
+
 export async function getHomeData({
   token = null,
   forceRefresh = false,
+  throwOnError = false,
+  timeoutMs,
 } = {}) {
   const now = Date.now();
 
@@ -38,10 +47,21 @@ export async function getHomeData({
   }
 
   const request = (async () => {
+    let successCount = 0;
+    let firstError = null;
+
     const safeRequest = async (endpoint, fallback) => {
       try {
-        return await apiRequest(endpoint);
+        const response = await apiRequest(
+          endpoint,
+          timeoutMs ? { timeoutMs } : {}
+        );
+        successCount += 1;
+        return response;
       } catch (error) {
+        if (!firstError) {
+          firstError = error;
+        }
         console.error(
           `Home API failed: ${endpoint}`,
           error?.message || error
@@ -75,6 +95,24 @@ export async function getHomeData({
         { sections: [] }
       ),
     ]);
+
+    if (successCount === 0) {
+      if (throwOnError) {
+        throw firstError || new Error('Unable to load home data.');
+      }
+      return {
+        hero: null,
+        banners: [],
+        categories: [],
+        featuredProducts: [],
+        decorations: [],
+        coupons: [],
+        newArrivals: [],
+        categoryCampaigns: [],
+        categoryBanners: [],
+        homeSections: [],
+      };
+    }
 
     const homeConfiguration = getPayload(
       homeConfigurationResponse,

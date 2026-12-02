@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 
 import {
   Alert,
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -96,9 +97,11 @@ export default function ForgotPasswordScreen() {
             </TouchableOpacity>
 
             <View style={styles.brandMark}>
-              <Text style={styles.brandMarkText}>
-                A
-              </Text>
+              <Image
+                source={require('../../assets/aumveda-auth-logo.jpg')}
+                style={styles.brandLogoImage}
+                resizeMode="cover"
+              />
             </View>
 
             <Text style={styles.eyebrow}>
@@ -274,12 +277,18 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 15,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.13)',
+    backgroundColor: '#FEF3ED',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.2)',
     marginBottom: 18,
+  },
+
+  brandLogoImage: {
+    width: '100%',
+    height: '100%',
   },
 
   brandMarkText: {
