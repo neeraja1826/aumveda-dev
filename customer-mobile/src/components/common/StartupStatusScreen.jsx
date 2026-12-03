@@ -15,9 +15,11 @@ const AUMVEDA_LOGO = require('../../../assets/aumveda-auth-logo.jpg');
 
 export default function StartupStatusScreen({
   type = 'error',
+  detail = '',
   onRetry,
 }) {
   const isOffline = type === 'offline';
+  const cleanDetail = typeof detail === 'string' ? detail.trim() : '';
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
@@ -56,6 +58,12 @@ export default function StartupStatusScreen({
               ? 'Please check your internet connection\nand try again.'
               : "We couldn't load the app.\nPlease try again."}
           </Text>
+
+          {!isOffline && Boolean(cleanDetail) && (
+            <View style={styles.detailBox}>
+              <Text style={styles.detailText}>{cleanDetail}</Text>
+            </View>
+          )}
 
           <TouchableOpacity
             accessibilityRole="button"
@@ -144,7 +152,21 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     color: colors.textSecondary,
     textAlign: 'center',
-    marginBottom: 24,
+    marginBottom: 20,
+  },
+  detailBox: {
+    width: '100%',
+    backgroundColor: '#FBEAE8',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 20,
+  },
+  detailText: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.danger,
+    textAlign: 'center',
   },
   retryButton: {
     width: '100%',

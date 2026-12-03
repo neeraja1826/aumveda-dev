@@ -12,8 +12,9 @@ async function probeUrl(url, timeoutMs) {
 
   try {
     await fetch(url, {
-      method: 'HEAD',
+      method: Platform.OS === 'web' ? 'GET' : 'HEAD',
       cache: 'no-store',
+      ...(Platform.OS === 'web' ? { mode: 'no-cors' } : {}),
       ...(controller ? { signal: controller.signal } : {}),
     });
     return true;
@@ -53,12 +54,6 @@ export async function checkInternetConnection(
     navigator.onLine === false
   ) {
     return false;
-  }
-
-  if (Platform.OS === 'web') {
-    return typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean'
-      ? navigator.onLine
-      : true;
   }
 
   const primaryReachable = await probeUrl(CONNECTIVITY_PROBE_URL, timeoutMs);

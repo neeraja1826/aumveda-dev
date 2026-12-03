@@ -763,6 +763,51 @@ export default function Orders() {
                 </section>
 
                 <section className="order-detail-section">
+                  <h3>Status History</h3>
+                  {(orderDetails.status_history || []).length ? (
+                    <div className="order-items-list">
+                      {orderDetails.status_history.map((event) => (
+                        <div className="order-item" key={event.id}>
+                          <div>
+                            <strong>
+                              {formatOrderStatus(
+                                event.previous_status || 'created'
+                              )}
+                              {' → '}
+                              {formatOrderStatus(event.status || 'unknown')}
+                            </strong>
+                            <p>
+                              {event.actor?.name || 'Unknown user'}
+                              {event.actor?.role
+                                ? ` · ${event.actor.role}`
+                                : ''}
+                            </p>
+                            {event.entity_name && (
+                              <p>{event.entity_name}</p>
+                            )}
+                            {(event.vendors || [])
+                              .map((vendor) => vendor.name)
+                              .filter(Boolean)
+                              .map((name) => (
+                                <p key={name}>Vendor: {name}</p>
+                              ))}
+                            <p>
+                              {event.created_at
+                                ? new Date(
+                                    event.created_at
+                                  ).toLocaleString('en-IN')
+                                : '—'}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p>No status changes have been recorded.</p>
+                  )}
+                </section>
+
+                <section className="order-detail-section">
                   <h3>Shipping Address</h3>
 
                   {orderDetails.shipping_address ? (

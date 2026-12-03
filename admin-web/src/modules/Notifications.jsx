@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowRight,
+  Activity,
   Bell,
   Eye,
   Mail,
@@ -21,6 +22,7 @@ import { AyurvedicHeroBanner } from '../components/AyurvedicDoodles.jsx';
 
 import {
   getAdminNotifications,
+  getAdminActivity,
   getAdminUnreadCount,
   markAllAdminNotificationsRead,
 } from '../services/adminService.js';
@@ -77,6 +79,20 @@ const formatDate = (value) => {
 const formatNotificationType = (value) =>
   (value || 'general').replaceAll('_', ' ');
 
+function formatActivityValue(value) {
+  if (!value || typeof value !== 'object') return '';
+
+  if (value.status !== undefined && Object.keys(value).length === 1) {
+    return String(value.status).replaceAll('_', ' ');
+  }
+
+  return Object.entries(value)
+    .map(([key, item]) =>
+      `${key.replaceAll('_', ' ')}: ${String(item)}`
+    )
+    .join(' · ');
+}
+
 function getNotificationGroup(item) {
   const type = `${item.notification_type || ''} ${item.reference_type || ''}`
     .toLowerCase();
@@ -98,6 +114,11 @@ export default function Notifications() {
 
   const [markingAll, setMarkingAll] = useState(false);
   const [activeFilter, setActiveFilter] = useState('all');
+  const [activeView, setActiveView] = useState('notifications');
+  const [activityItems, setActivityItems] = useState([]);
+  const [activityTotal, setActivityTotal] = useState(0);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [activityError, setActivityError] = useState('');
 
   const [reload, setReload] = useState(0);
 
@@ -134,6 +155,26 @@ export default function Notifications() {
   useEffect(() => {
     loadNotifications();
   }, [loadNotifications, reload]);
+
+  const loadActivity = useCallback(async () => {
+    setActivityLoading(true);
+    setActivityError('');
+
+    try {
+      const result = await getAdminActivity({
+        limit: 100,
+        offset: 0,
+      });
+      setActivityItems(result?.items || []);
+      setActivityTotal(result?.total || 0);
+    } catch (requestError) {
+      setActivityError(
+        requestError.message || 'Unable to load activity.'
+      );
+    } finally {
+      setActivityLoading(false);
+    }
+  }, []);
 
   async function handleMarkAllAsRead() {
     if (!unreadCount || markingAll) return;
@@ -178,8 +219,8 @@ export default function Notifications() {
       {/* Page Header */}
       <AyurvedicHeroBanner
         eyebrow="AUMVEDA ADMIN UPDATES"
-        title="Notifications"
-        description="Stay updated with important orders, vendors, products, payments and store activities."
+        title={activeView === 'activity' ? 'Activity Log' : 'Notifications'}
+        description="Review activity and important updates across orders, vendors, products and payments."
         badgeText={`${unreadCount} Unread`}
         doodle="leaf"
       >
@@ -188,17 +229,46 @@ export default function Notifications() {
           className="primary-button"
           onClick={() => {
             setSuccess('');
-            setReload((current) => current + 1);
+            if (activeView === 'activity') {
+              loadActivity();
+            } else {
+              setReload((current) => current + 1);
+            }
           }}
-          disabled={loading}
+          disabled={activeView === 'activity' ? activityLoading : loading}
         >
           <RefreshCw size={15} />
           Refresh
         </button>
       </AyurvedicHeroBanner>
 
+      <div className="notification-toolbar">
+        <div className="notification-filters" role="group" aria-label="Choose activity view">
+          {[
+            { id: 'notifications', label: 'Notifications' },
+            { id: 'activity', label: 'Activity Log' },
+          ].map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              className={`notification-filter${activeView === id ? ' active' : ''}`}
+              aria-pressed={activeView === id}
+              onClick={() => {
+                setActiveView(id);
+                if (id === 'activity') loadActivity();
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Summary Cards */}
-      <div className="notification-summary">
+      <div
+        className="notification-summary"
+        style={{ display: activeView === 'notifications' ? undefined : 'none' }}
+      >
         <div className="notification-stat">
           <span className="notification-stat-icon">
             <Bell size={18} />
@@ -230,7 +300,10 @@ export default function Notifications() {
         </div>
       </div>
 
-      <div className="notification-toolbar">
+      <div
+        className="notification-toolbar"
+        style={{ display: activeView === 'notifications' ? undefined : 'none' }}
+      >
         <div className="notification-filters" role="group" aria-label="Filter notifications">
           {filterOptions.map(({ id, label, count }) => (
             <button
@@ -257,7 +330,10 @@ export default function Notifications() {
       </div>
 
       {/* Notifications List */}
-      <div className="module-card notification-list-card">
+      <div
+        className="module-card notification-list-card"
+        style={{ display: activeView === 'notifications' ? undefined : 'none' }}
+      >
 
         {/* Success Message */}
         {success && (
@@ -368,6 +444,78 @@ export default function Notifications() {
           </div>
         )}
       </div>
+
+      {activeView === 'activity' && (
+        <div className="module-card notification-list-card">
+          {activityLoading ? (
+            <div className="loading-state">Loading activity...</div>
+          ) : activityError ? (
+            <div className="error-state" role="alert">{activityError}</div>
+          ) : activityItems.length === 0 ? (
+            <div className="notification-empty">
+              <div className="notification-empty-icon">
+                <Activity size={30} />
+              </div>
+              <strong>No activity recorded</strong>
+              <span>Product, inventory and order activity will appear here.</span>
+            </div>
+          ) : (
+            <div className="notification-list">
+              {activityItems.map((item) => {
+                const vendorNames = (item.vendors || [])
+                  .map((vendor) => vendor.name)
+                  .filter(Boolean);
+                const vendorName = vendorNames.join(', ')
+                  || item.vendor?.name;
+                const oldValue = formatActivityValue(item.old_value);
+                const newValue = formatActivityValue(item.new_value);
+                const activityTitle = (item.activity_type || 'activity')
+                  .replaceAll('_', ' ')
+                  .replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+                return (
+                  <article className="notification-item" key={item.id}>
+                    <div className="notification-icon">
+                      <Activity size={19} aria-hidden="true" />
+                    </div>
+                    <div className="notification-content">
+                      <div className="notification-heading">
+                        <strong>{activityTitle}</strong>
+                      </div>
+                      <p>
+                        {item.actor?.name || 'Unknown user'}
+                        {item.actor?.role ? ` · ${item.actor.role}` : ''}
+                        {vendorName ? ` · ${vendorName}` : ''}
+                      </p>
+                      <p>
+                        {item.entity_name || item.entity_type || 'Record'}
+                        {item.order_number ? ` · Order ${item.order_number}` : ''}
+                      </p>
+                      {(oldValue || newValue) && (
+                        <p>
+                          {oldValue && `From ${oldValue}`}
+                          {oldValue && newValue ? ' → ' : ''}
+                          {newValue && `To ${newValue}`}
+                        </p>
+                      )}
+                      <div className="notification-meta">
+                        <span className="notification-date">
+                          {formatDate(item.created_at)}
+                        </span>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+          {!activityLoading && activityItems.length > 0 && (
+            <p className="notification-pagination-info">
+              Showing {activityItems.length} of {activityTotal} activity records
+            </p>
+          )}
+        </div>
+      )}
 
       <style>{`
 .notification-actions {

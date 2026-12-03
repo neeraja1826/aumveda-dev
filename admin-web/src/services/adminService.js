@@ -709,6 +709,15 @@ export const getAdminNotifications = (
   );
 };
 
+export const getAdminActivity = (params = {}) => {
+  const query = new URLSearchParams({
+    limit: String(params.limit ?? 100),
+    offset: String(params.offset ?? 0),
+  });
+
+  return apiRequest(`/admin/activity?${query.toString()}`);
+};
+
 export const getAdminUnreadCount = () =>
   apiRequest(
     '/admin/notifications/unread-count'

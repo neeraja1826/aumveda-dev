@@ -227,6 +227,7 @@ function RootStartupController() {
   });
 
   const [bootstrapStatus, setBootstrapStatus] = useState('checking');
+  const [startupError, setStartupError] = useState('');
   const [startupCompleted, setStartupCompleted] = useState(false);
   const [splashEnded, setSplashEnded] = useState(false);
   const [splashDismissed, setSplashDismissed] = useState(false);
@@ -262,24 +263,21 @@ function RootStartupController() {
     async ({ isRetry = false } = {}) => {
       const runId = ++runIdRef.current;
 
-      const online = await checkInternetConnection();
-      if (!mountedRef.current || runId !== runIdRef.current) return;
-
-      if (!online) {
-        setBootstrapStatus('offline');
-        return;
-      }
-
-      if (isRetry) {
-        try {
-          await restoreSession();
-        } catch (error) {
-          console.error('Retry session restore error:', error);
-        }
-        if (!mountedRef.current || runId !== runIdRef.current) return;
-      }
-
       try {
+        const online = await checkInternetConnection();
+        if (!mountedRef.current || runId !== runIdRef.current) return;
+
+        if (!online) {
+          setStartupError('');
+          setBootstrapStatus('offline');
+          return;
+        }
+
+        if (isRetry) {
+          await restoreSession();
+          if (!mountedRef.current || runId !== runIdRef.current) return;
+        }
+
         await getHomeData({
           token: tokenRef.current,
           forceRefresh: isRetry,
@@ -287,6 +285,7 @@ function RootStartupController() {
           timeoutMs: 12000,
         });
         if (!mountedRef.current || runId !== runIdRef.current) return;
+        setStartupError('');
         setBootstrapStatus('ok');
         if (isRetry && !authLoadingRef.current && fontsReadyRef.current) {
           setStartupCompleted(true);
@@ -295,6 +294,9 @@ function RootStartupController() {
         console.error('Startup initialization error:', error);
         const stillOnline = await checkInternetConnection();
         if (!mountedRef.current || runId !== runIdRef.current) return;
+        setStartupError(
+          error?.message || "We couldn't load the app. Please try again.",
+        );
         setBootstrapStatus(stillOnline ? 'error' : 'offline');
       }
     },
@@ -330,6 +332,7 @@ function RootStartupController() {
   }, [initState]);
 
   const handleRetry = useCallback(() => {
+    setStartupError('');
     setBootstrapStatus('checking');
     void executeBootstrap({ isRetry: true });
   }, [executeBootstrap]);
@@ -340,7 +343,11 @@ function RootStartupController() {
         <AppNavigator />
       ) : (splashEnded || splashDismissed) &&
         (initState === 'offline' || initState === 'error') ? (
-        <StartupStatusScreen type={initState} onRetry={handleRetry} />
+        <StartupStatusScreen
+          type={initState}
+          detail={startupError}
+          onRetry={handleRetry}
+        />
       ) : splashDismissed ? (
         <LoadingScreen />
       ) : null}
@@ -359,16 +366,55 @@ function RootStartupController() {
   );
 }
 
+class StartupErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+
+  componentDidCatch(error) {
+    console.error('Unhandled startup/render error:', error);
+    SplashScreen.hideAsync().catch(() => {});
+  }
+
+  handleRetry = () => {
+    this.setState({ error: null });
+  };
+
+  render() {
+    if (this.state.error) {
+      return (
+        <StartupStatusScreen
+          type="error"
+          detail={
+            this.state.error?.message ||
+            "We couldn't load the app. Please try again."
+          }
+          onRetry={this.handleRetry}
+        />
+      );
+    }
+
+    return this.props.children;
+  }
+}
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <CartProvider>
-          <WishlistProvider>
-            <RootStartupController />
-          </WishlistProvider>
-        </CartProvider>
-      </AuthProvider>
+      <StartupErrorBoundary>
+        <AuthProvider>
+          <CartProvider>
+            <WishlistProvider>
+              <RootStartupController />
+            </WishlistProvider>
+          </CartProvider>
+        </AuthProvider>
+      </StartupErrorBoundary>
     </SafeAreaProvider>
   );
 }
