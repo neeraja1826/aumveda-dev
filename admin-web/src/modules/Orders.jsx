@@ -1,10 +1,22 @@
 import { useEffect, useState } from 'react';
 import {
+  ArrowRight,
+  BadgeIndianRupee,
+  CalendarDays,
   CheckCircle2,
   Clock3,
+  Copy,
+  CreditCard,
+  Download,
+  Layers3,
+  MapPin,
   Package,
   PackageCheck,
+  Store,
   Truck,
+  UserRound,
+  UsersRound,
+  X,
 } from 'lucide-react';
 import {
   getResource,
@@ -44,6 +56,133 @@ function formatOrderStatus(value) {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+function isPlaceholderActorName(name) {
+  return [
+    'customer',
+    'none',
+    'null',
+    'unknown',
+    'unknown business',
+    'unknown user',
+    'vendor staff',
+  ].includes(String(name || '').trim().toLowerCase());
+}
+
+function getStatusHistoryAttribution(event) {
+  const actor = event.actor || {};
+  const actorType = String(actor.type || event.actor_type || '')
+    .trim()
+    .toLowerCase();
+  const actorRole = String(actor.role || event.actor_role || '')
+    .trim()
+    .toLowerCase();
+  const vendorNames = [...new Set([
+    event.vendor?.name,
+    ...(Array.isArray(event.vendors)
+      ? event.vendors.map((vendor) => vendor.name)
+      : []),
+  ]
+    .filter((name) => typeof name === 'string')
+    .map((name) => name.trim())
+    .filter(Boolean))];
+  const isAdmin = actorType === 'admin' || actorRole === 'admin';
+  const isOwner = actorType === 'vendor' || actorRole === 'owner';
+  const isVendorStaff = actorType === 'vendor_staff'
+    || actorRole === 'staff'
+    || actorRole === 'vendor_staff';
+  const kind = isAdmin
+    ? 'admin'
+    : isOwner
+      ? 'vendor-owner'
+      : isVendorStaff
+        ? 'vendor-staff'
+        : actorType === 'customer'
+          ? 'customer'
+          : 'user';
+  const roleLabel = isAdmin
+    ? 'Admin'
+    : isOwner
+      ? 'Vendor (Owner)'
+      : isVendorStaff
+        ? 'Vendor (Staff)'
+        : actorType === 'customer'
+          ? 'Customer'
+          : actorRole
+            ? formatOrderStatus(actorRole)
+            : 'User';
+  const actorName = String(actor.name || '').trim();
+  const hasResolvedActorName = actorName && !isPlaceholderActorName(actorName);
+  const name = hasResolvedActorName
+    ? actorName
+    : isOwner
+      ? vendorNames[0] || '—'
+      : actorType === 'admin'
+        ? 'Admin'
+        : '—';
+
+  return {
+    kind,
+    roleLabel,
+    name,
+    vendorNames: isOwner ? [] : vendorNames,
+  };
+}
+
+function getOrderStatusIcon(status) {
+  const normalizedStatus = String(status || '').toLowerCase();
+
+  if (normalizedStatus === 'delivered') return PackageCheck;
+  if (['shipped', 'out_for_delivery'].includes(normalizedStatus)) {
+    return Truck;
+  }
+  if (['pending', 'placed', 'processing', 'confirmed'].includes(normalizedStatus)) {
+    return Clock3;
+  }
+  return Package;
+}
+
+function formatOrderCurrency(value, currency = 'INR') {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: 2,
+  }).format(Number(value || 0));
+}
+
+function getOrderAddressText(address) {
+  if (!address) return '';
+
+  return [
+    address.recipient_name,
+    address.address_line1,
+    address.address_line2,
+    [address.city, address.state, address.postal_code]
+      .filter(Boolean)
+      .join(', '),
+    address.country,
+    address.phone,
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+function getStatusHistoryNote(note, actorName) {
+  if (typeof note !== 'string' || !note.trim()) return '';
+
+  const vendorIdReference =
+    /\bby vendor\s+[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/i;
+  const replacement = actorName
+    && actorName !== '—'
+    && !isPlaceholderActorName(actorName)
+    ? `by ${actorName}`
+    : '';
+
+  return note
+    .replace(vendorIdReference, replacement)
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 export default function Orders() {
   const [items, setItems] = useState([]);
   const [status, setStatus] = useState('');
@@ -61,11 +200,47 @@ export default function Orders() {
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [detailsError, setDetailsError] = useState('');
   const [invoiceDownloading, setInvoiceDownloading] = useState(false);
+  const [copyFeedback, setCopyFeedback] = useState('');
+
+  const detailItems = orderDetails?.order_items || [];
+  const shippingAddress = orderDetails?.shipping_address;
+  const profileCustomerName = String(orderDetails?.customer_name || '').trim();
+  const addressCustomerName = String(
+    shippingAddress?.recipient_name || ''
+  ).trim();
+  const hasProfileCustomerName = profileCustomerName
+    && !['customer', 'unknown', 'unknown user'].includes(
+      profileCustomerName.toLowerCase()
+    );
+  const hasAddressCustomerName = addressCustomerName
+    && !['customer', 'unknown', 'unknown user'].includes(
+      addressCustomerName.toLowerCase()
+    );
+  const customerName = hasProfileCustomerName
+    ? profileCustomerName
+    : hasAddressCustomerName
+      ? addressCustomerName
+      : '—';
+  const customerEmail = orderDetails?.customer_email
+    || orderDetails?.customer?.email
+    || orderDetails?.email;
+  const customerPhone = orderDetails?.customer_phone
+    || shippingAddress?.phone
+    || orderDetails?.billing_address?.phone;
+  const customerContact = [customerEmail, customerPhone]
+    .filter(Boolean)
+    .join(' | ');
+  const itemSubtotal = detailItems.reduce(
+    (totalValue, item) => totalValue + Number(item.total_price || 0),
+    0
+  );
+  const currency = orderDetails?.currency || 'INR';
 
   async function openOrderDetails(order) {
     setSelectedOrder(order);
     setOrderDetails(null);
     setDetailsError('');
+    setCopyFeedback('');
     setDetailsLoading(true);
 
     try {
@@ -85,6 +260,19 @@ export default function Orders() {
     setSelectedOrder(null);
     setOrderDetails(null);
     setDetailsError('');
+    setCopyFeedback('');
+  }
+
+  async function copyOrderDetail(value, label) {
+    if (!value) return;
+
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopyFeedback(`${label} copied.`);
+    } catch (requestError) {
+      console.error(`Unable to copy ${label.toLowerCase()}:`, requestError);
+      setDetailsError(`Unable to copy ${label.toLowerCase()}.`);
+    }
   }
 
   async function handleDownloadInvoice(order) {
@@ -103,7 +291,7 @@ export default function Orders() {
       const link = document.createElement('a');
 
       link.href = url;
-      link.download = `AUMVEDA-Invoice-${order.order_number || orderId
+      link.download = `Aumveda-Invoice-${order.order_number || orderId
         }.pdf`;
 
       document.body.appendChild(link);
@@ -380,7 +568,7 @@ export default function Orders() {
             <p>
               {status || paymentMethod
                 ? 'Try adjusting the order status or payment method filters.'
-                : 'Orders will appear here when customers place them through the AUMVEDA store.'}
+                : 'Orders will appear here when customers place them through the Aumveda store.'}
             </p>
           </div>
         ) : (
@@ -649,397 +837,486 @@ export default function Orders() {
             }
           >
             <div className="order-modal-header">
-              <div>
-                <h2>Order Details</h2>
-
-                <p>
-                  {orderDetails?.order_number ||
-                    selectedOrder.order_number ||
-                    'Loading order...'}
-                </p>
+              <div className="order-modal-title">
+                <span className="order-modal-title-icon">
+                  <Package size={26} strokeWidth={1.8} />
+                </span>
+                <div>
+                  <h2>Order Details</h2>
+                  <p>
+                    View order information, items, address and status history.
+                  </p>
+                </div>
               </div>
 
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                }}
-              >
-                {orderDetails?.payment_status ===
-                  'paid' && (
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      onClick={() =>
-                        handleDownloadInvoice(
-                          orderDetails
-                        )
-                      }
-                      disabled={invoiceDownloading}
-                    >
-                      {invoiceDownloading
-                        ? 'Downloading…'
-                        : 'Download Invoice'}
-                    </button>
-                  )}
-
+              <div className="order-modal-actions">
+                {orderDetails?.payment_status === 'paid' && (
+                  <button
+                    type="button"
+                    className="order-invoice-button"
+                    onClick={() => handleDownloadInvoice(orderDetails)}
+                    disabled={invoiceDownloading}
+                  >
+                    <Download size={17} aria-hidden="true" />
+                    {invoiceDownloading ? 'Downloading…' : 'Download Invoice'}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="order-modal-close"
                   onClick={closeOrderDetails}
                   aria-label="Close order details"
                 >
-                  ×
+                  <X size={20} aria-hidden="true" />
                 </button>
               </div>
             </div>
 
             {detailsLoading && (
-              <p>Loading order details...</p>
+              <p className="order-modal-loading">Loading order details...</p>
             )}
 
             {detailsError && (
-              <p className="order-modal-error">
+              <p className="order-modal-error" role="alert">
                 {detailsError}
+              </p>
+            )}
+
+            {copyFeedback && (
+              <p className="order-copy-feedback" role="status">
+                {copyFeedback}
               </p>
             )}
 
             {!detailsLoading && orderDetails && (
               <div className="order-modal-content">
-                <section className="order-detail-section">
-                  <h3>Order Information</h3>
+                <div className="order-main-column">
+                  <section className="order-overview-card">
+                    <div className="order-overview-id">
+                      <span className="order-overview-label">Order ID</span>
+                      <div className="order-id-value">
+                        <strong>
+                          {orderDetails.order_number || orderDetails.id || '—'}
+                        </strong>
+                        <button
+                          type="button"
+                          className="order-copy-button"
+                          onClick={() => copyOrderDetail(
+                            orderDetails.order_number || orderDetails.id,
+                            'Order ID'
+                          )}
+                          aria-label="Copy order ID"
+                        >
+                          <Copy size={16} aria-hidden="true" />
+                        </button>
+                      </div>
+                      <div className="order-placed-date">
+                        <CalendarDays size={17} aria-hidden="true" />
+                        <div>
+                          <span>Placed On</span>
+                          <time dateTime={orderDetails.created_at || undefined}>
+                            {orderDetails.created_at
+                              ? new Date(orderDetails.created_at).toLocaleString(
+                                  'en-IN',
+                                  {
+                                    day: '2-digit',
+                                    month: 'short',
+                                    year: 'numeric',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  }
+                                )
+                              : '—'}
+                          </time>
+                        </div>
+                      </div>
+                    </div>
 
-                  <p>
-                    <strong>Order Number:</strong>{' '}
-                    {orderDetails.order_number || '—'}
-                  </p>
+                    <div className="order-customer-overview">
+                      <UserRound size={22} aria-hidden="true" />
+                      <div>
+                        <span className="order-overview-label">Customer</span>
+                        <strong>{customerName}</strong>
+                        {customerContact && <p>{customerContact}</p>}
+                      </div>
+                    </div>
+                  </section>
 
-                  <p>
-                    <strong>Order Status:</strong>{' '}
-                    {orderDetails.status || '—'}
-                  </p>
+                  <div className="order-metric-grid">
+                    <article className="order-metric-card">
+                      <span className="order-metric-icon order-metric-icon--status">
+                        <Truck size={20} aria-hidden="true" />
+                      </span>
+                      <div>
+                        <span>Current Status</span>
+                        <strong
+                          className={`order-current-status order-current-status--${String(
+                            orderDetails.status || 'unknown'
+                          ).toLowerCase().replace(/[^a-z0-9_-]/g, '')}`}
+                        >
+                          {formatOrderStatus(orderDetails.status || 'unknown')}
+                        </strong>
+                      </div>
+                    </article>
 
-                  <p>
-                    <strong>Payment Status:</strong>{' '}
-                    <span
-                      className={`payment-status-badge ${orderDetails.payment_status ===
-                          'paid'
-                          ? 'payment-status-paid'
-                          : 'payment-status-pending'
-                        }`}
-                    >
-                      {orderDetails.payment_status === 'paid'
-                        ? 'Successful'
-                        : orderDetails.payment_status || 'Unknown'}
-                    </span>
-                  </p>
+                    <article className="order-metric-card">
+                      <span className="order-metric-icon order-metric-icon--payment">
+                        <CreditCard size={20} aria-hidden="true" />
+                      </span>
+                      <div>
+                        <span>Payment</span>
+                        <strong
+                          className={`order-payment-label ${
+                            orderDetails.payment_status === 'paid'
+                              ? 'is-paid'
+                              : ''
+                          }`}
+                        >
+                          {formatOrderStatus(
+                            orderDetails.payment_status || 'pending'
+                          )}{' '}
+                          {orderDetails.payment_method === 'cod'
+                            ? 'Cash on delivery'
+                            : formatOrderStatus(
+                                orderDetails.payment_method || 'online'
+                              )}
+                        </strong>
+                      </div>
+                    </article>
 
-                  {orderDetails.status ===
-                    'delivered' &&
-                    orderDetails.payment_status !==
-                    'paid' && (
-                      <p className="payment-warning">
-                        Payment verification required:
-                        this order is delivered, but
-                        payment is not marked as paid.
+                    <article className="order-metric-card">
+                      <span className="order-metric-icon order-metric-icon--items">
+                        <Package size={20} aria-hidden="true" />
+                      </span>
+                      <div>
+                        <span>Items</span>
+                        <strong>{detailItems.length}</strong>
+                      </div>
+                    </article>
+
+                    <article className="order-metric-card">
+                      <span className="order-metric-icon order-metric-icon--total">
+                        <BadgeIndianRupee size={20} aria-hidden="true" />
+                      </span>
+                      <div>
+                        <span>Order Total</span>
+                        <strong>
+                          {formatOrderCurrency(
+                            orderDetails.total_amount ?? orderDetails.total,
+                            currency
+                          )}
+                        </strong>
+                      </div>
+                    </article>
+                  </div>
+
+                  <section className="order-items-panel">
+                    <h3>Order Items ({detailItems.length})</h3>
+                    {detailItems.length > 0 ? (
+                      <div className="order-items-table-wrap">
+                        <table className="order-items-table">
+                          <thead>
+                            <tr>
+                              <th>Product</th>
+                              <th>Price</th>
+                              <th>Qty</th>
+                              <th>Total</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {detailItems.map((item) => (
+                              <tr key={item.id}>
+                                <td>
+                                  <div className="order-detail-product">
+                                    {item.image_url ? (
+                                      <img
+                                        src={item.image_url}
+                                        alt=""
+                                        className="order-detail-product-image"
+                                      />
+                                    ) : (
+                                      <span className="order-detail-product-image order-detail-product-placeholder">
+                                        <Package size={17} aria-hidden="true" />
+                                      </span>
+                                    )}
+                                    <div>
+                                      <strong>
+                                        {item.product_name || 'Product'}
+                                      </strong>
+                                      {item.variant_name && (
+                                        <span>{item.variant_name}</span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </td>
+                                <td>
+                                  {formatOrderCurrency(
+                                    item.unit_price ?? item.total_price,
+                                    currency
+                                  )}
+                                </td>
+                                <td>{item.quantity ?? 0}</td>
+                                <td>
+                                  {formatOrderCurrency(
+                                    item.total_price
+                                      ?? Number(item.unit_price || 0)
+                                        * Number(item.quantity || 0),
+                                    currency
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <p className="order-empty-state">
+                        No order items available.
                       </p>
                     )}
+                  </section>
 
-                  <p>
-                    <strong>Payment Method:</strong>{' '}
-                    {orderDetails.payment_method?.toUpperCase() ||
-                      '—'}
-                  </p>
-
-                  <p>
-                    <strong>Order Date:</strong>{' '}
-                    {orderDetails.created_at
-                      ? new Date(
-                        orderDetails.created_at
-                      ).toLocaleString()
-                      : '—'}
-                  </p>
-                </section>
-
-                <section className="order-detail-section">
-                  <h3>Status History</h3>
-                  {(orderDetails.status_history || []).length ? (
-                    <div className="order-items-list">
-                      {orderDetails.status_history.map((event) => (
-                        <div className="order-item" key={event.id}>
-                          <div>
-                            <strong>
-                              {formatOrderStatus(
-                                event.previous_status || 'created'
-                              )}
-                              {' → '}
-                              {formatOrderStatus(event.status || 'unknown')}
-                            </strong>
-                            <p>
-                              {event.actor?.name || 'Unknown user'}
-                              {event.actor?.role
-                                ? ` · ${event.actor.role}`
-                                : ''}
-                            </p>
-                            {event.entity_name && (
-                              <p>{event.entity_name}</p>
-                            )}
-                            {(event.vendors || [])
-                              .map((vendor) => vendor.name)
-                              .filter(Boolean)
-                              .map((name) => (
-                                <p key={name}>Vendor: {name}</p>
-                              ))}
-                            <p>
-                              {event.created_at
-                                ? new Date(
-                                    event.created_at
-                                  ).toLocaleString('en-IN')
-                                : '—'}
-                            </p>
-                          </div>
+                  <div className="order-bottom-grid">
+                    <section className="order-address-card">
+                      <header className="order-card-heading">
+                        <div>
+                          <span className="order-card-heading-icon">
+                            <MapPin size={17} aria-hidden="true" />
+                          </span>
+                          <h3>Shipping Address</h3>
                         </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p>No status changes have been recorded.</p>
-                  )}
-                </section>
-
-                <section className="order-detail-section">
-                  <h3>Shipping Address</h3>
-
-                  {orderDetails.shipping_address ? (
-                    <>
-                      <p>
-                        <strong>
-                          {orderDetails.shipping_address
-                            .recipient_name || '—'}
-                        </strong>
-                      </p>
-
-                      <p>
-                        {orderDetails.shipping_address
-                          .address_line1 || ''}
-
-                        {orderDetails.shipping_address
-                          .address_line2
-                          ? `, ${orderDetails.shipping_address.address_line2}`
-                          : ''}
-                      </p>
-
-                      <p>
-                        {[
-                          orderDetails.shipping_address
-                            .city,
-                          orderDetails.shipping_address
-                            .state,
-                          orderDetails.shipping_address
-                            .postal_code,
-                        ]
-                          .filter(Boolean)
-                          .join(', ')}
-                      </p>
-
-                      <p>
-                        {orderDetails.shipping_address
-                          .country || ''}
-                      </p>
-
-                      <p>
-                        Phone:{' '}
-                        {orderDetails.shipping_address
-                          .phone || '—'}
-                      </p>
-                    </>
-                  ) : (
-                    <p>
-                      No shipping address available.
-                    </p>
-                  )}
-                </section>
-
-                <section className="order-detail-section">
-                  <h3>Order Items</h3>
-
-                  {(orderDetails.order_items || [])
-                    .length > 0 ? (
-                    <div className="order-items-list">
-                      {orderDetails.order_items.map(
-                        (item) => (
-                          <div
-                            className="order-item"
-                            key={item.id}
+                        {shippingAddress && (
+                          <button
+                            type="button"
+                            className="order-address-copy-button"
+                            onClick={() => copyOrderDetail(
+                              getOrderAddressText(shippingAddress),
+                              'Address'
+                            )}
                           >
-                            <div className="order-item-product">
-                              {item.image_url ? (
-                                <img
-                                  src={item.image_url}
-                                  alt=""
-                                  className="order-item-image"
-                                />
-                              ) : (
-                                <span className="order-item-image order-product-placeholder">
-                                  <Package size={18} aria-hidden="true" />
-                                </span>
-                              )}
+                            <Copy size={14} aria-hidden="true" />
+                            Copy Address
+                          </button>
+                        )}
+                      </header>
+                      {shippingAddress ? (
+                        <div className="order-address-content">
+                          <strong>
+                            {shippingAddress.recipient_name
+                              || customerName}
+                          </strong>
+                          <p>
+                            {[
+                              shippingAddress.address_line1,
+                              shippingAddress.address_line2,
+                              [
+                                shippingAddress.city,
+                                shippingAddress.state,
+                                shippingAddress.postal_code,
+                              ].filter(Boolean).join(', '),
+                              shippingAddress.country,
+                            ].filter(Boolean).join(', ')}
+                          </p>
+                          {shippingAddress.phone && (
+                            <p>{shippingAddress.phone}</p>
+                          )}
+                        </div>
+                      ) : (
+                        <p className="order-empty-state">
+                          No shipping address available.
+                        </p>
+                      )}
+                    </section>
 
-                              <div>
+                    <section className="order-summary-card">
+                      <header className="order-card-heading">
+                        <div>
+                          <span className="order-card-heading-icon">
+                            <BadgeIndianRupee size={17} aria-hidden="true" />
+                          </span>
+                          <h3>Order Summary</h3>
+                        </div>
+                      </header>
+                      <div className="order-summary-lines">
+                        <p>
+                          <span>Items Total</span>
+                          <span>
+                            {formatOrderCurrency(
+                              orderDetails.subtotal ?? itemSubtotal,
+                              currency
+                            )}
+                          </span>
+                        </p>
+                        <p>
+                          <span>Shipping Charges</span>
+                          <span>
+                            {formatOrderCurrency(orderDetails.shipping, currency)}
+                          </span>
+                        </p>
+                        {Number(orderDetails.discount || 0) > 0 && (
+                          <p className="order-summary-discount">
+                            <span>
+                              Discount
+                              {orderDetails.coupon_code
+                                ? ` (${orderDetails.coupon_code})`
+                                : ''}
+                            </span>
+                            <span>
+                              −{formatOrderCurrency(orderDetails.discount, currency)}
+                            </span>
+                          </p>
+                        )}
+                        {Number(orderDetails.tax || 0) > 0 && (
+                          <p>
+                            <span>Tax</span>
+                            <span>
+                              {formatOrderCurrency(orderDetails.tax, currency)}
+                            </span>
+                          </p>
+                        )}
+                        <p className="order-summary-total">
+                          <strong>Order Total</strong>
+                          <strong>
+                            {formatOrderCurrency(
+                              orderDetails.total_amount ?? orderDetails.total,
+                              currency
+                            )}
+                          </strong>
+                        </p>
+                      </div>
+                    </section>
+                  </div>
+
+                  {orderDetails.billing_address && (
+                    <section className="order-extra-card">
+                      <h3>Billing Address</h3>
+                      <p>
+                        {getOrderAddressText(orderDetails.billing_address)}
+                      </p>
+                    </section>
+                  )}
+
+                  {orderDetails.customer_notes && (
+                    <section className="order-extra-card">
+                      <h3>Customer Notes</h3>
+                      <p>{orderDetails.customer_notes}</p>
+                    </section>
+                  )}
+                </div>
+
+                <aside className="order-history-panel">
+                  <header className="order-history-heading">
+                    <span className="order-history-heading-icon">
+                      <Layers3 size={23} aria-hidden="true" />
+                    </span>
+                    <div>
+                      <h3>Order Status History</h3>
+                      <p>
+                        Track all status changes, who made the change and when.
+                      </p>
+                    </div>
+                  </header>
+
+                  {(orderDetails.status_history || []).length ? (
+                    <div className="order-status-history">
+                      {orderDetails.status_history.map((event) => {
+                        const StatusIcon = getOrderStatusIcon(event.status);
+                        const attribution = getStatusHistoryAttribution(event);
+                        const ActorIcon = attribution.kind === 'vendor-owner'
+                          ? Store
+                          : attribution.kind === 'vendor-staff'
+                            ? UsersRound
+                            : UserRound;
+                        const statusToken = String(event.status || 'unknown')
+                          .toLowerCase()
+                          .replace(/[^a-z0-9_-]/g, '');
+                        const historyNote = getStatusHistoryNote(
+                          event.notes,
+                          attribution.name
+                        );
+                        const eventDate = event.created_at
+                          ? new Date(event.created_at).toLocaleString(
+                              'en-IN',
+                              {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              }
+                            )
+                          : '—';
+
+                        return (
+                          <article
+                            className="order-status-event"
+                            data-status={statusToken}
+                            key={event.id}
+                          >
+                            <span
+                              className="order-status-marker"
+                              aria-hidden="true"
+                            >
+                              <StatusIcon size={17} strokeWidth={2} />
+                            </span>
+                            <div className="order-status-card">
+                              <div className="order-status-transition">
                                 <strong>
-                                  {item.product_name ||
-                                    'Product'}
+                                  {formatOrderStatus(
+                                    event.previous_status || 'created'
+                                  )}
                                 </strong>
-
-                                <p>
-                                  SKU: {item.sku || '—'}
-                                  {item.variant_name
-                                    ? ` · ${item.variant_name}`
-                                    : ''}
+                                <ArrowRight size={16} aria-hidden="true" />
+                                <span className="order-status-value">
+                                  {formatOrderStatus(
+                                    event.status || 'unknown'
+                                  )}
+                                </span>
+                              </div>
+                              {historyNote && (
+                                <p className="order-status-note">
+                                  {historyNote}
                                 </p>
-
-                                <p>
-                                  Vendor: {item.vendor_name || '—'}
-                                </p>
-
-                                <p>
-                                  Quantity:{' '}
-                                  {item.quantity ?? 0}
-                                </p>
+                              )}
+                              <div className="order-status-meta">
+                                <div className="order-status-actor">
+                                  <ActorIcon
+                                    size={19}
+                                    aria-hidden="true"
+                                  />
+                                  <div>
+                                    <span
+                                      className={`order-status-role order-status-role--${attribution.kind}`}
+                                    >
+                                      {attribution.roleLabel}
+                                    </span>
+                                    <strong>{attribution.name}</strong>
+                                    {attribution.vendorNames.length > 0 && (
+                                      <span className="order-status-vendor">
+                                        Vendor: {attribution.vendorNames.join(', ')}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                                <time
+                                  className="order-status-time"
+                                  dateTime={event.created_at || undefined}
+                                >
+                                  <CalendarDays size={17} aria-hidden="true" />
+                                  <span>{eventDate}</span>
+                                </time>
                               </div>
                             </div>
-
-                            <strong>
-                              ₹
-                              {Number(
-                                item.total_price ?? 0
-                              ).toFixed(2)}
-                            </strong>
-                          </div>
-                        )
-                      )}
+                          </article>
+                        );
+                      })}
                     </div>
                   ) : (
-                    <p>
-                      No order items available.
+                    <p className="order-empty-state">
+                      No status changes have been recorded.
                     </p>
                   )}
-                </section>
-
-                <section className="order-detail-section order-price-summary">
-                  <h3>Price Summary</h3>
-
-                  <p>
-                    <span>Subtotal</span>
-                    <span>
-                      ₹
-                      {Number(
-                        orderDetails.subtotal ?? 0
-                      ).toFixed(2)}
-                    </span>
-                  </p>
-
-                  {orderDetails.coupon_code && (
-                    <p>
-                      <span>Coupon</span>
-                      <span>{orderDetails.coupon_code}</span>
-                    </p>
-                  )}
-
-                  {Number(orderDetails.discount ?? 0) > 0 && (
-                    <p>
-                      <span>
-                        {orderDetails.coupon_code
-                          ? 'Coupon discount'
-                          : 'Discount'}
-                      </span>
-                      <span>
-                        −₹
-                        {Number(
-                          orderDetails.discount
-                        ).toFixed(2)}
-                      </span>
-                    </p>
-                  )}
-
-                  <p>
-                    <span>Shipping</span>
-                    <span>
-                      ₹
-                      {Number(
-                        orderDetails.shipping ?? 0
-                      ).toFixed(2)}
-                    </span>
-                  </p>
-
-                  <p>
-                    <span>Tax</span>
-                    <span>
-                      ₹
-                      {Number(
-                        orderDetails.tax ?? 0
-                      ).toFixed(2)}
-                    </span>
-                  </p>
-
-                  <p className="order-grand-total">
-                    <strong>Total</strong>
-
-                    <strong>
-                      ₹
-                      {Number(
-                        orderDetails.total_amount ??
-                        orderDetails.total ??
-                        0
-                      ).toFixed(2)}
-                    </strong>
-                  </p>
-                </section>
-
-                {orderDetails.billing_address && (
-                  <section className="order-detail-section">
-                    <h3>Billing Address</h3>
-
-                    <p>
-                      <strong>
-                        {orderDetails.billing_address
-                          .recipient_name || '—'}
-                      </strong>
-                    </p>
-
-                    <p>
-                      {[
-                        orderDetails.billing_address
-                          .address_line1,
-                        orderDetails.billing_address
-                          .address_line2,
-                        orderDetails.billing_address.city,
-                        orderDetails.billing_address.state,
-                        orderDetails.billing_address
-                          .postal_code,
-                        orderDetails.billing_address
-                          .country,
-                      ]
-                        .filter(Boolean)
-                        .join(', ')}
-                    </p>
-
-                    <p>
-                      Phone:{' '}
-                      {orderDetails.billing_address
-                        .phone || '—'}
-                    </p>
-                  </section>
-                )}
-
-                {orderDetails.customer_notes && (
-                  <section className="order-detail-section">
-                    <h3>Customer Notes</h3>
-                    <p>
-                      {orderDetails.customer_notes}
-                    </p>
-                  </section>
-                )}
+                </aside>
               </div>
             )}
           </div>
@@ -1457,6 +1734,162 @@ export default function Orders() {
           gap: 12px;
         }
 
+        .order-status-history {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+        }
+
+        .order-status-event {
+          --history-accent: #6d28d9;
+          --history-border: #e9d5ff;
+          --history-surface: #faf5ff;
+          position: relative;
+          display: grid;
+          grid-template-columns: 32px minmax(0, 1fr);
+          gap: 10px;
+          align-items: stretch;
+        }
+
+        .order-status-event[data-status='placed'],
+        .order-status-event[data-status='pending'] {
+          --history-accent: #16a34a;
+          --history-border: #bbf7d0;
+          --history-surface: #f0fdf4;
+        }
+
+        .order-status-event[data-status='processing'],
+        .order-status-event[data-status='confirmed'] {
+          --history-accent: #2563eb;
+          --history-border: #bfdbfe;
+          --history-surface: #eff6ff;
+        }
+
+        .order-status-event[data-status='shipped'],
+        .order-status-event[data-status='out_for_delivery'] {
+          --history-accent: #d97706;
+          --history-border: #fed7aa;
+          --history-surface: #fff7ed;
+        }
+
+        .order-status-event[data-status='cancelled'],
+        .order-status-event[data-status='returned'] {
+          --history-accent: #dc2626;
+          --history-border: #fecaca;
+          --history-surface: #fef2f2;
+        }
+
+        .order-status-event:not(:last-child)::after {
+          position: absolute;
+          top: 34px;
+          bottom: -13px;
+          left: 15px;
+          width: 2px;
+          background: #e5e7eb;
+          content: '';
+        }
+
+        .order-status-marker {
+          z-index: 1;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 32px;
+          height: 32px;
+          border-radius: 50%;
+          background: var(--history-accent);
+          color: #fff;
+        }
+
+        .order-status-card {
+          min-width: 0;
+          padding: 14px 16px;
+          border: 1px solid var(--history-border);
+          border-radius: 14px;
+          background: var(--history-surface);
+        }
+
+        .order-status-transition {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 7px;
+          color: #172033;
+          font-size: 15px;
+        }
+
+        .order-status-transition > svg {
+          color: #6b7280;
+        }
+
+        .order-status-value {
+          padding: 4px 9px;
+          border-radius: 999px;
+          background: #fff;
+          color: var(--history-accent);
+          font-weight: 700;
+        }
+
+        .order-status-actor {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 8px;
+          margin-top: 12px;
+        }
+
+        .order-status-role {
+          display: inline-flex;
+          align-items: center;
+          padding: 4px 9px;
+          border-radius: 999px;
+          background: #ede9fe;
+          color: #6d28d9;
+          font-size: 12px;
+          font-weight: 700;
+        }
+
+        .order-status-role--vendor-owner {
+          background: #dbeafe;
+          color: #1d4ed8;
+        }
+
+        .order-status-role--vendor-staff {
+          background: #ffedd5;
+          color: #c2410c;
+        }
+
+        .order-status-role--customer,
+        .order-status-role--user {
+          background: #f3f4f6;
+          color: #4b5563;
+        }
+
+        .order-status-actor > strong {
+          color: #172033;
+          font-size: 14px;
+          overflow-wrap: anywhere;
+        }
+
+        .order-status-card .order-status-entity,
+        .order-status-card .order-status-vendor {
+          margin: 8px 0 0;
+          color: #536057;
+          font-size: 13px;
+        }
+
+        .order-status-vendor > span {
+          font-weight: 700;
+        }
+
+        .order-status-time {
+          display: block;
+          margin-top: 10px;
+          color: #526157;
+          font-size: 12px;
+          text-align: right;
+        }
+
         .order-item {
           display: flex;
           align-items: flex-start;
@@ -1619,6 +2052,776 @@ export default function Orders() {
           background: #fff8e8;
           color: #805600 !important;
           font-size: 13px;
+        }
+
+        .order-modal {
+          max-width: 1160px;
+          max-height: 92vh;
+          border: 1px solid #e8e5f7;
+          border-radius: 18px;
+        }
+
+        .order-modal-header {
+          align-items: center;
+          padding: 12px 20px;
+          border-color: #efedfa;
+        }
+
+        .order-modal-title {
+          display: flex;
+          min-width: 0;
+          align-items: center;
+          gap: 16px;
+        }
+
+        .order-modal-title-icon,
+        .order-history-heading-icon {
+          display: inline-flex;
+          flex: 0 0 auto;
+          align-items: center;
+          justify-content: center;
+          width: 52px;
+          height: 52px;
+          border-radius: 14px;
+          background: #f0eaff;
+          color: #6925f5;
+        }
+
+        .order-modal-header h2 {
+          margin: 0 0 4px;
+          color: #10152b;
+          font-size: 22px;
+          font-weight: 750;
+        }
+
+        .order-modal-header p {
+          color: #46516d;
+          font-size: 13px;
+        }
+
+        .order-modal-actions {
+          display: flex;
+          flex: 0 0 auto;
+          align-items: center;
+          gap: 12px;
+        }
+
+        .order-invoice-button,
+        .order-address-copy-button {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          border: 1px solid #a477ff;
+          border-radius: 9px;
+          background: #fff;
+          color: #6424eb;
+          font-weight: 700;
+          cursor: pointer;
+        }
+
+        .order-invoice-button {
+          min-height: 40px;
+          padding: 0 14px;
+          font-size: 13px;
+        }
+
+        .order-invoice-button:disabled {
+          cursor: wait;
+          opacity: 0.65;
+        }
+
+        .order-modal-close {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 40px;
+          height: 40px;
+          border: 1px solid #e5e7ef;
+          border-radius: 10px;
+          color: #525c74;
+        }
+
+        .order-modal-content {
+          display: grid;
+          grid-template-columns: minmax(0, 1.48fr) minmax(360px, 1fr);
+          align-items: start;
+          gap: 16px;
+          padding: 0 20px 20px;
+        }
+
+        .order-main-column {
+          display: grid;
+          min-width: 0;
+          align-content: start;
+          gap: 12px;
+        }
+
+        .order-overview-card {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 0.82fr);
+          min-height: 108px;
+          padding: 16px 20px;
+          border: 1px solid #e5e2f5;
+          border-radius: 14px;
+          background: #faf9ff;
+        }
+
+        .order-overview-id {
+          min-width: 0;
+          padding-right: 18px;
+          border-right: 1px solid #e3e1ef;
+        }
+
+        .order-overview-label {
+          display: block;
+          margin-bottom: 4px;
+          color: #46516d;
+          font-size: 12px;
+          font-weight: 600;
+        }
+
+        .order-id-value {
+          display: flex;
+          min-width: 0;
+          align-items: center;
+          gap: 8px;
+        }
+
+        .order-id-value > strong {
+          min-width: 0;
+          overflow-wrap: anywhere;
+          color: #10152b;
+          font-size: 16px;
+          font-weight: 750;
+        }
+
+        .order-copy-button {
+          display: inline-flex;
+          flex: 0 0 auto;
+          align-items: center;
+          justify-content: center;
+          width: 28px;
+          height: 28px;
+          border: 0;
+          border-radius: 6px;
+          background: transparent;
+          color: #53607e;
+          cursor: pointer;
+        }
+
+        .order-copy-button:hover {
+          background: #eee9ff;
+          color: #6424eb;
+        }
+
+        .order-placed-date {
+          display: flex;
+          align-items: center;
+          gap: 9px;
+          margin-top: 8px;
+          color: #53607e;
+        }
+
+        .order-placed-date > div {
+          display: grid;
+          gap: 2px;
+        }
+
+        .order-placed-date span {
+          font-size: 11px;
+        }
+
+        .order-placed-date time {
+          color: #171d32;
+          font-size: 12px;
+        }
+
+        .order-customer-overview {
+          display: flex;
+          min-width: 0;
+          align-items: center;
+          gap: 12px;
+          padding-left: 20px;
+          color: #53607e;
+        }
+
+        .order-customer-overview > div {
+          min-width: 0;
+        }
+
+        .order-customer-overview strong {
+          display: block;
+          overflow-wrap: anywhere;
+          color: #10152b;
+          font-size: 15px;
+        }
+
+        .order-customer-overview p {
+          margin: 4px 0 0;
+          overflow-wrap: anywhere;
+          color: #46516d;
+          font-size: 12px;
+        }
+
+        .order-metric-grid {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 10px;
+        }
+
+        .order-metric-card {
+          display: flex;
+          min-width: 0;
+          min-height: 70px;
+          align-items: center;
+          gap: 9px;
+          padding: 10px;
+          border: 1px solid #e5e2f5;
+          border-radius: 13px;
+          background: #fff;
+          box-shadow: 0 2px 8px rgba(32, 24, 80, 0.04);
+        }
+
+        .order-metric-icon {
+          display: inline-flex;
+          flex: 0 0 38px;
+          align-items: center;
+          justify-content: center;
+          width: 38px;
+          height: 38px;
+          border-radius: 11px;
+          background: #f1ecff;
+          color: #6828ee;
+        }
+
+        .order-metric-card > div {
+          display: grid;
+          min-width: 0;
+          gap: 5px;
+        }
+
+        .order-metric-card > div > span {
+          color: #46516d;
+          font-size: 11px;
+          font-weight: 600;
+        }
+
+        .order-metric-card > div > strong {
+          color: #10152b;
+          font-size: 16px;
+          font-weight: 750;
+        }
+
+        .order-metric-card .order-current-status,
+        .order-metric-card .order-payment-label {
+          width: fit-content;
+          max-width: 100%;
+          padding: 4px 8px;
+          overflow: hidden;
+          border-radius: 999px;
+          background: #e4f7e9;
+          color: #16803a;
+          font-size: 12px;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .order-metric-card .order-current-status--cancelled,
+        .order-metric-card .order-current-status--returned {
+          background: #fff0ef;
+          color: #c24134;
+        }
+
+        .order-metric-card .order-payment-label:not(.is-paid) {
+          background: #fff5dc;
+          color: #9a6700;
+        }
+
+        .order-items-panel,
+        .order-address-card,
+        .order-modal .order-summary-card,
+        .order-history-panel,
+        .order-extra-card {
+          min-width: 0;
+          border: 1px solid #e5e2f5;
+          border-radius: 14px;
+          background: #fff;
+          box-shadow: 0 2px 8px rgba(32, 24, 80, 0.035);
+        }
+
+        .order-items-panel {
+          padding: 12px;
+        }
+
+        .order-items-panel > h3 {
+          margin: 0 0 10px;
+          color: #10152b;
+          font-size: 16px;
+        }
+
+        .order-items-table-wrap {
+          overflow-x: auto;
+        }
+
+        .order-items-table {
+          width: 100%;
+          border-collapse: collapse;
+          color: #171d32;
+          font-size: 12px;
+        }
+
+        .order-items-table th {
+          padding: 8px 10px;
+          background: #f6f5fb;
+          color: #293149;
+          font-size: 11px;
+          font-weight: 700;
+          text-align: left;
+        }
+
+        .order-items-table th:not(:first-child),
+        .order-items-table td:not(:first-child) {
+          text-align: right;
+          white-space: nowrap;
+        }
+
+        .order-items-table td {
+          padding: 8px 10px;
+          border-bottom: 1px solid #eeedf3;
+        }
+
+        .order-items-table tbody tr:last-child td {
+          border-bottom: 0;
+        }
+
+        .order-detail-product {
+          display: flex;
+          min-width: 0;
+          align-items: center;
+          gap: 10px;
+        }
+
+        .order-detail-product-image {
+          display: inline-flex;
+          flex: 0 0 40px;
+          align-items: center;
+          justify-content: center;
+          width: 40px;
+          height: 40px;
+          border: 1px solid #eceaf2;
+          border-radius: 8px;
+          background: #fafafa;
+          color: #73806f;
+          object-fit: cover;
+        }
+
+        .order-detail-product > div {
+          display: grid;
+          min-width: 0;
+          gap: 3px;
+        }
+
+        .order-detail-product strong {
+          overflow-wrap: anywhere;
+          color: #10152b;
+          font-size: 12px;
+        }
+
+        .order-detail-product span:not(.order-detail-product-image) {
+          color: #626b81;
+          font-size: 11px;
+        }
+
+        .order-items-table td:first-child {
+          font-weight: 600;
+        }
+
+        .order-bottom-grid {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 0.82fr);
+          gap: 12px;
+        }
+
+        .order-address-card,
+        .order-modal .order-summary-card {
+          padding: 12px;
+        }
+
+        .order-card-heading {
+          display: flex;
+          min-height: 28px;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          margin-bottom: 10px;
+        }
+
+        .order-card-heading > div {
+          display: flex;
+          min-width: 0;
+          align-items: center;
+          gap: 8px;
+        }
+
+        .order-card-heading-icon {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 25px;
+          height: 25px;
+          border-radius: 7px;
+          background: #f1ecff;
+          color: #6828ee;
+        }
+
+        .order-card-heading h3 {
+          margin: 0;
+          color: #10152b;
+          font-size: 14px;
+          font-weight: 750;
+        }
+
+        .order-address-copy-button {
+          flex: 0 0 auto;
+          min-height: 30px;
+          padding: 0 8px;
+          border-color: #d7c8ff;
+          font-size: 10px;
+        }
+
+        .order-address-content {
+          padding-left: 6px;
+        }
+
+        .order-address-content > strong {
+          color: #171d32;
+          font-size: 13px;
+        }
+
+        .order-address-content > p {
+          margin: 7px 0 0;
+          color: #46516d;
+          font-size: 12px;
+          line-height: 1.45;
+          overflow-wrap: anywhere;
+        }
+
+        .order-modal .order-summary-card {
+          display: block;
+          min-height: 0;
+          overflow: visible;
+          border-color: #e5e2f5;
+          box-shadow: 0 2px 8px rgba(32, 24, 80, 0.035);
+        }
+
+        .order-summary-lines p {
+          display: flex;
+          justify-content: space-between;
+          gap: 8px;
+          margin: 8px 0;
+          color: #46516d;
+          font-size: 12px;
+        }
+
+        .order-summary-lines p > span:last-child {
+          color: #171d32;
+          font-weight: 600;
+          white-space: nowrap;
+        }
+
+        .order-summary-lines .order-summary-discount,
+        .order-summary-lines .order-summary-discount > span:last-child {
+          color: #16803a;
+        }
+
+        .order-summary-lines .order-summary-total {
+          margin: 10px -2px 0;
+          padding: 9px 10px;
+          border-radius: 8px;
+          background: #eee8ff;
+          color: #37128e;
+          font-size: 14px;
+        }
+
+        .order-summary-lines .order-summary-total strong:last-child {
+          white-space: nowrap;
+        }
+
+        .order-history-panel {
+          position: sticky;
+          top: 10px;
+          max-height: calc(92vh - 90px);
+          padding: 14px 12px;
+          overflow-y: auto;
+        }
+
+        .order-history-heading {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          margin-bottom: 14px;
+        }
+
+        .order-history-heading-icon {
+          width: 46px;
+          height: 46px;
+          border-radius: 12px;
+        }
+
+        .order-history-heading h3 {
+          margin: 0 0 3px;
+          color: #10152b;
+          font-size: 17px;
+          font-weight: 750;
+        }
+
+        .order-history-heading p {
+          margin: 0;
+          color: #46516d;
+          font-size: 11px;
+          line-height: 1.4;
+        }
+
+        .order-status-history {
+          gap: 10px;
+        }
+
+        .order-status-event {
+          grid-template-columns: 30px minmax(0, 1fr);
+          gap: 8px;
+        }
+
+        .order-status-event:not(:last-child)::after {
+          top: 32px;
+          bottom: -11px;
+          left: 14px;
+        }
+
+        .order-status-marker {
+          width: 30px;
+          height: 30px;
+        }
+
+        .order-status-card {
+          padding: 11px 12px;
+          border-radius: 13px;
+        }
+
+        .order-status-transition {
+          gap: 6px;
+          font-size: 13px;
+        }
+
+        .order-status-value {
+          padding: 3px 8px;
+          border-radius: 999px;
+        }
+
+        .order-status-note {
+          margin: 7px 0 9px;
+          color: #37415b;
+          font-size: 11px;
+          line-height: 1.4;
+        }
+
+        .order-status-meta {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          margin-top: 10px;
+        }
+
+        .order-status-actor {
+          min-width: 0;
+          align-items: flex-start;
+          gap: 8px;
+          margin-top: 0;
+          color: var(--history-accent);
+        }
+
+        .order-status-actor > div {
+          display: grid;
+          min-width: 0;
+          justify-items: start;
+          gap: 3px;
+        }
+
+        .order-status-role {
+          padding: 3px 8px;
+          font-size: 10px;
+        }
+
+        .order-status-actor > div > strong {
+          color: #10152b;
+          font-size: 12px;
+          overflow-wrap: anywhere;
+        }
+
+        .order-status-vendor {
+          color: #52607a;
+          font-size: 10px;
+          line-height: 1.3;
+          overflow-wrap: anywhere;
+        }
+
+        .order-status-time {
+          display: flex;
+          flex: 0 0 auto;
+          align-items: flex-start;
+          gap: 6px;
+          max-width: 116px;
+          margin-top: 0;
+          padding-left: 9px;
+          border-left: 1px solid #e1deec;
+          color: #46516d;
+          font-size: 10px;
+          text-align: left;
+        }
+
+        .order-status-time > svg {
+          flex: 0 0 auto;
+          color: #52607a;
+        }
+
+        .order-status-time > span {
+          line-height: 1.4;
+        }
+
+        .order-extra-card {
+          padding: 12px 14px;
+        }
+
+        .order-extra-card h3 {
+          margin: 0 0 6px;
+          color: #10152b;
+          font-size: 13px;
+        }
+
+        .order-extra-card p,
+        .order-empty-state {
+          margin: 0;
+          color: #53607e;
+          font-size: 12px;
+          line-height: 1.5;
+          overflow-wrap: anywhere;
+        }
+
+        .order-modal-loading,
+        .order-modal-error,
+        .order-copy-feedback {
+          margin: 10px 20px;
+          font-size: 13px;
+        }
+
+        .order-modal-loading,
+        .order-copy-feedback {
+          color: #46516d;
+        }
+
+        .order-modal-error {
+          color: #b42318;
+        }
+
+        @media (max-width: 900px) {
+          .order-modal-content {
+            grid-template-columns: minmax(0, 1fr);
+          }
+
+          .order-history-panel {
+            position: static;
+            max-height: none;
+          }
+        }
+
+        @media (max-width: 600px) {
+          .order-modal-overlay {
+            align-items: flex-start;
+            padding: 8px;
+          }
+
+          .order-modal {
+            max-height: calc(100vh - 16px);
+            border-radius: 14px;
+          }
+
+          .order-modal-header {
+            align-items: flex-start;
+            gap: 8px;
+            padding: 12px;
+          }
+
+          .order-modal-title {
+            gap: 9px;
+          }
+
+          .order-modal-title-icon {
+            width: 40px;
+            height: 40px;
+          }
+
+          .order-modal-header h2 {
+            font-size: 18px;
+          }
+
+          .order-modal-header p {
+            font-size: 11px;
+          }
+
+          .order-modal-actions {
+            gap: 5px;
+          }
+
+          .order-invoice-button {
+            width: 38px;
+            min-width: 38px;
+            padding: 0;
+            overflow: hidden;
+            font-size: 0;
+          }
+
+          .order-modal-close {
+            width: 36px;
+            height: 38px;
+          }
+
+          .order-modal-content {
+            gap: 12px;
+            padding: 0 12px 14px;
+          }
+
+          .order-overview-card {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 12px;
+            padding: 13px;
+          }
+
+          .order-overview-id {
+            padding: 0 0 10px;
+            border-right: 0;
+            border-bottom: 1px solid #e3e1ef;
+          }
+
+          .order-customer-overview {
+            padding-left: 0;
+          }
+
+          .order-metric-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+
+          .order-bottom-grid {
+            grid-template-columns: minmax(0, 1fr);
+          }
+
+          .order-status-meta {
+            align-items: flex-start;
+          }
+
+          .order-status-time {
+            max-width: 108px;
+          }
         }
       `}</style>
     </section>

@@ -654,6 +654,9 @@ export default function Products() {
     productPage * ADMIN_LIST_PAGE_SIZE,
     (productPage + 1) * ADMIN_LIST_PAGE_SIZE
   );
+  const selectablePageIds = pageItems
+    .filter((item) => String(item.status || '').trim().toLowerCase() !== 'deleted')
+    .map((item) => item.id);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState('');
@@ -1238,6 +1241,9 @@ async function handleModalApproval(
   if (updated) setModalOpen(false);
 }
 function toggleProductSelection(productId) {
+  const product = items.find((item) => item.id === productId);
+  if (String(product?.status || '').trim().toLowerCase() === 'deleted') return;
+
   setSelectedIds((current) =>
     current.includes(productId)
       ? current.filter((id) => id !== productId)
@@ -1246,7 +1252,7 @@ function toggleProductSelection(productId) {
 }
 
 function toggleCurrentPageSelection() {
-  const pageIds = pageItems.map((item) => item.id);
+  const pageIds = selectablePageIds;
   const allSelected =
     pageIds.length > 0 &&
     pageIds.every((id) => selectedIds.includes(id));
@@ -1321,6 +1327,11 @@ async function saveProduct(event) {
 
 
   async function handleArchive(product) {
+    if (String(product.status || '').trim().toLowerCase() === 'deleted') {
+      setError('Deleted products cannot be archived.');
+      return;
+    }
+
     const confirmed = window.confirm(
       `Archive "${product.name || 'this product'}"? ` +
         'It will remain in the database but will no longer be active.'
@@ -1752,12 +1763,13 @@ async function saveProduct(event) {
                     <input
                       type="checkbox"
                       checked={
-                        pageItems.length > 0 &&
-                        pageItems.every((item) =>
-                          selectedIds.includes(item.id)
+                        selectablePageIds.length > 0 &&
+                        selectablePageIds.every((id) =>
+                          selectedIds.includes(id)
                         )
                       }
                       onChange={toggleCurrentPageSelection}
+                      disabled={selectablePageIds.length === 0}
                       aria-label="Select all products on this page"
                     />
                   </th>
@@ -1786,6 +1798,9 @@ async function saveProduct(event) {
                   const stock = product.stock_quantity ?? 0;
                   const approvalStatus =
   product.approval_status || 'pending';
+                  const productStatus = String(
+                    product.status || ''
+                  ).trim().toLowerCase();
 
 
                   return (
@@ -1819,6 +1834,7 @@ async function saveProduct(event) {
                           onChange={() =>
                             toggleProductSelection(product.id)
                           }
+                          disabled={productStatus === 'deleted'}
                           aria-label={`Select ${product.name || 'product'}`}
                         />
                       </td>
@@ -1980,10 +1996,12 @@ async function saveProduct(event) {
                             onClick={() => handleArchive(product)}
                             disabled={
                               updatingId === product.id ||
-                              product.status === 'archived'
+                              ['archived', 'deleted'].includes(productStatus)
                             }
                             title={
-                              product.status === 'archived'
+                              productStatus === 'deleted'
+                                ? 'Deleted products cannot be archived'
+                                : productStatus === 'archived'
                                 ? 'Product already archived'
                                 : 'Archive product'
                             }

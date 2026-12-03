@@ -93,10 +93,30 @@ function formatActivityValue(value) {
     .join(' · ');
 }
 
+function getActivityGroup(item) {
+  const activityType = String(item.activity_type || '').toLowerCase();
+  const actorType = String(item.actor?.type || '').toLowerCase();
+
+  if (
+    /order_status_changed|order_item_status_changed|vendor_order_action/.test(
+      activityType
+    )
+  ) {
+    return 'orders';
+  }
+
+  if (!['vendor', 'vendor_staff'].includes(actorType)) return null;
+  if (/product|inventory/.test(activityType)) return 'products';
+  if (/team|staff|permission|role|security/.test(activityType)) return 'team';
+  return 'other';
+}
+
 function getNotificationGroup(item) {
   const type = `${item.notification_type || ''} ${item.reference_type || ''}`
     .toLowerCase();
+  const content = `${item.title || ''} ${item.message || ''}`.toLowerCase();
 
+  if (/order(?: item)? status changed/.test(content)) return 'orders';
   if (/order|shipment|return|refund/.test(type)) return 'orders';
   if (/product|inventory/.test(type)) return 'products';
   if (/vendor|payout/.test(type)) return 'vendors';
@@ -119,6 +139,7 @@ export default function Notifications() {
   const [activityTotal, setActivityTotal] = useState(0);
   const [activityLoading, setActivityLoading] = useState(false);
   const [activityError, setActivityError] = useState('');
+  const [activityFilter, setActivityFilter] = useState('all');
 
   const [reload, setReload] = useState(0);
 
@@ -212,6 +233,32 @@ export default function Notifications() {
     if (activeFilter === 'unread') return !item.is_read;
     if (activeFilter === 'all') return true;
     return getNotificationGroup(item) === activeFilter;
+  });
+  const activityFilterOptions = [
+    { id: 'all', label: 'All activity', count: activityItems.length },
+    {
+      id: 'vendor',
+      label: 'Vendor actions',
+      count: activityItems.filter((item) => {
+        const group = getActivityGroup(item);
+        return group && group !== 'orders';
+      }).length,
+    },
+    ...[
+      { id: 'products', label: 'Products' },
+      { id: 'team', label: 'Staff & permissions' },
+      { id: 'other', label: 'Other vendor requests' },
+    ].map(({ id, label }) => ({
+      id,
+      label,
+      count: activityItems.filter((item) => getActivityGroup(item) === id).length,
+    })),
+  ];
+  const filteredActivityItems = activityItems.filter((item) => {
+    if (activityFilter === 'all') return true;
+    const group = getActivityGroup(item);
+    if (activityFilter === 'vendor') return group && group !== 'orders';
+    return group === activityFilter;
   });
 
   return (
@@ -446,75 +493,104 @@ export default function Notifications() {
       </div>
 
       {activeView === 'activity' && (
-        <div className="module-card notification-list-card">
-          {activityLoading ? (
-            <div className="loading-state">Loading activity...</div>
-          ) : activityError ? (
-            <div className="error-state" role="alert">{activityError}</div>
-          ) : activityItems.length === 0 ? (
-            <div className="notification-empty">
-              <div className="notification-empty-icon">
-                <Activity size={30} />
+        <>
+          <div className="notification-toolbar">
+            <div
+              className="notification-filters"
+              role="group"
+              aria-label="Filter activity"
+            >
+              {activityFilterOptions.map(({ id, label, count }) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`notification-filter${activityFilter === id ? ' active' : ''}`}
+                  aria-pressed={activityFilter === id}
+                  onClick={() => setActivityFilter(id)}
+                >
+                  {label} <span>({count})</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="module-card notification-list-card">
+            {activityLoading ? (
+              <div className="loading-state">Loading activity...</div>
+            ) : activityError ? (
+              <div className="error-state" role="alert">{activityError}</div>
+            ) : filteredActivityItems.length === 0 ? (
+              <div className="notification-empty">
+                <div className="notification-empty-icon">
+                  <Activity size={30} />
+                </div>
+                <strong>
+                  {activityItems.length
+                    ? 'No activity in this filter'
+                    : 'No activity recorded'}
+                </strong>
+                <span>
+                  Product, staff, permissions and other vendor activity will appear here.
+                </span>
               </div>
-              <strong>No activity recorded</strong>
-              <span>Product, inventory and order activity will appear here.</span>
-            </div>
-          ) : (
-            <div className="notification-list">
-              {activityItems.map((item) => {
-                const vendorNames = (item.vendors || [])
-                  .map((vendor) => vendor.name)
-                  .filter(Boolean);
-                const vendorName = vendorNames.join(', ')
-                  || item.vendor?.name;
-                const oldValue = formatActivityValue(item.old_value);
-                const newValue = formatActivityValue(item.new_value);
-                const activityTitle = (item.activity_type || 'activity')
-                  .replaceAll('_', ' ')
-                  .replace(/\b\w/g, (letter) => letter.toUpperCase());
+            ) : (
+              <div className="notification-list">
+                {filteredActivityItems.map((item) => {
+                  const vendorNames = (item.vendors || [])
+                    .map((vendor) => vendor.name)
+                    .filter(Boolean);
+                  const vendorName = vendorNames.join(', ')
+                    || item.vendor?.name;
+                  const oldValue = formatActivityValue(item.old_value);
+                  const newValue = formatActivityValue(item.new_value);
+                  const activityTitle = (item.activity_type || 'activity')
+                    .replaceAll('_', ' ')
+                    .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
-                return (
-                  <article className="notification-item" key={item.id}>
-                    <div className="notification-icon">
-                      <Activity size={19} aria-hidden="true" />
-                    </div>
-                    <div className="notification-content">
-                      <div className="notification-heading">
-                        <strong>{activityTitle}</strong>
+                  return (
+                    <article className="notification-item" key={item.id}>
+                      <div className="notification-icon">
+                        <Activity size={19} aria-hidden="true" />
                       </div>
-                      <p>
-                        {item.actor?.name || 'Unknown user'}
-                        {item.actor?.role ? ` · ${item.actor.role}` : ''}
-                        {vendorName ? ` · ${vendorName}` : ''}
-                      </p>
-                      <p>
-                        {item.entity_name || item.entity_type || 'Record'}
-                        {item.order_number ? ` · Order ${item.order_number}` : ''}
-                      </p>
-                      {(oldValue || newValue) && (
+                      <div className="notification-content">
+                        <div className="notification-heading">
+                          <strong>{activityTitle}</strong>
+                        </div>
                         <p>
-                          {oldValue && `From ${oldValue}`}
-                          {oldValue && newValue ? ' → ' : ''}
-                          {newValue && `To ${newValue}`}
+                          {item.actor?.name || 'Unknown user'}
+                          {item.actor?.role ? ` · ${item.actor.role}` : ''}
+                          {vendorName ? ` · ${vendorName}` : ''}
                         </p>
-                      )}
-                      <div className="notification-meta">
-                        <span className="notification-date">
-                          {formatDate(item.created_at)}
-                        </span>
+                        <p>
+                          {item.entity_name || item.entity_type || 'Record'}
+                          {item.order_number ? ` · Order ${item.order_number}` : ''}
+                        </p>
+                        {(oldValue || newValue) && (
+                          <p>
+                            {oldValue && `From ${oldValue}`}
+                            {oldValue && newValue ? ' → ' : ''}
+                            {newValue && `To ${newValue}`}
+                          </p>
+                        )}
+                        <div className="notification-meta">
+                          <span className="notification-date">
+                            {formatDate(item.created_at)}
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-          {!activityLoading && activityItems.length > 0 && (
-            <p className="notification-pagination-info">
-              Showing {activityItems.length} of {activityTotal} activity records
-            </p>
-          )}
-        </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+            {!activityLoading && filteredActivityItems.length > 0 && (
+              <p className="notification-pagination-info">
+                {activityFilter === 'all'
+                  ? `Showing ${filteredActivityItems.length} of ${activityTotal} activity records`
+                  : `Showing ${filteredActivityItems.length} matching records from the ${activityItems.length} loaded activity records`}
+              </p>
+            )}
+          </div>
+        </>
       )}
 
       <style>{`

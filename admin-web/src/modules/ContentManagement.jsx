@@ -3897,7 +3897,7 @@ function WebHeroBannerManagement({
         emptyTitle="No Web Hero banners yet"
         emptyDescription="Add your first website hero banner."
         bannerFallback="Web Hero Banner"
-        subtitleFallback="AUMVEDA Website"
+        subtitleFallback="Aumveda Website"
         headerAction={
           <button
             type="button"
@@ -9228,7 +9228,7 @@ function ExistingBanners({
   emptyTitle = 'No banners yet',
   emptyDescription = 'Upload your first app banner above.',
   bannerFallback = 'App Banner',
-  subtitleFallback = 'AUMVEDA App',
+  subtitleFallback = 'Aumveda App',
   headerAction = null,
 }) {
   return (
@@ -10272,7 +10272,7 @@ function CategoryCampaignManagement({
           Category Campaigns
         </h2>
         <p style={{ margin: '6px 0 0', color: '#77746C', fontSize: 13 }}>
-          Manage promotional campaign banners shown for categories in the AUMVEDA mobile app.
+          Manage promotional campaign banners shown for categories in the Aumveda mobile app.
         </p>
       </div>
 

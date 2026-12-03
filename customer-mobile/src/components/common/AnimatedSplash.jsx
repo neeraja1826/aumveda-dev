@@ -9,10 +9,9 @@ import { colors } from '../../theme/colors';
 
 const SPLASH_VIDEO = require('../../../assets/AUMVEDA_WELLNESS_logo_reveal_ani\u2026_23319db9_t0-5_1080p.mp4');
 
-// Speed up customer splash playback (~5s clip -> ~1.67s at 3.0x).
-const SPLASH_PLAYBACK_RATE = 3.0;
-const SPLASH_FINISH_FAILSAFE_MS = 2400;
-const NATIVE_HIDE_FAILSAFE_MS = 160;
+// Sped-up playback (~5s 1080p clip -> ~2.2s at 2.25x) compatible with mobile decoders.
+const SPLASH_PLAYBACK_RATE = 2.25;
+const SPLASH_FINISH_FAILSAFE_MS = 3200;
 const FADE_DURATION_MS = 180;
 
 export default function AnimatedSplash({
@@ -29,11 +28,12 @@ export default function AnimatedSplash({
   const videoEndedRef = useRef(false);
   const dismissedRef = useRef(false);
   const nativeSplashHiddenRef = useRef(false);
+  const rateFallbackAppliedRef = useRef(false);
 
   const hideNativeSplash = useCallback(() => {
     if (nativeSplashHiddenRef.current) return;
     nativeSplashHiddenRef.current = true;
-    SplashScreen.hideAsync().catch(() => { });
+    SplashScreen.hideAsync().catch(() => {});
   }, []);
 
   const markVideoEnded = useCallback(() => {
@@ -53,12 +53,9 @@ export default function AnimatedSplash({
   });
 
   useEffect(() => {
-    // Allow Android TextureView to attach and render its first frame promptly
-    // without blocking on Android's native splash OnPreDrawListener.
-    const nativeHideTimer = setTimeout(
-      hideNativeSplash,
-      NATIVE_HIDE_FAILSAFE_MS,
-    );
+    // Release native SplashScreen immediately so Android's contentView onPreDraw
+    // does not block VideoView from laying out and rendering its first frame.
+    hideNativeSplash();
 
     const finishTimer = setTimeout(markVideoEnded, SPLASH_FINISH_FAILSAFE_MS);
 
@@ -70,18 +67,25 @@ export default function AnimatedSplash({
         if (status === 'readyToPlay' && !videoEndedRef.current) {
           hideNativeSplash();
           player.muted = true;
-          player.playbackRate = SPLASH_PLAYBACK_RATE;
+          if (!rateFallbackAppliedRef.current) {
+            player.playbackRate = SPLASH_PLAYBACK_RATE;
+          }
           if (!player.playing) {
             player.play();
           }
         } else if (status === 'error') {
+          if (!rateFallbackAppliedRef.current) {
+            rateFallbackAppliedRef.current = true;
+            player.playbackRate = 1.0;
+            player.replay();
+            return;
+          }
           markVideoEnded();
         }
       },
     );
 
     return () => {
-      clearTimeout(nativeHideTimer);
       clearTimeout(finishTimer);
       endSubscription.remove();
       statusSubscription.remove();
@@ -129,7 +133,6 @@ export default function AnimatedSplash({
         <VideoView
           player={player}
           style={styles.video}
-          surfaceType="textureView"
           contentFit="contain"
           nativeControls={false}
           allowsPictureInPicture={false}
