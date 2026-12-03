@@ -361,9 +361,7 @@ def request_owner_password_link(
         supabase_admin.auth.reset_password_for_email(
             email,
             {
-                "redirect_to": (
-                    "aumveda-vendor://reset-password"
-                ),
+                "redirect_to": _recovery_base_url(),
             },
         )
 

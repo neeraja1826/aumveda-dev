@@ -1,10 +1,13 @@
-from secrets import token_hex
-
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.core.security import get_current_user
-from app.core.supabase import supabase_admin
 from app.schemas.support import CreateSupportTicket, SupportReply
+from app.services.customer.support_service import (
+    add_reply,
+    create_ticket as create_customer_ticket,
+    get_ticket,
+    list_tickets,
+)
 
 
 router = APIRouter(
@@ -21,54 +24,18 @@ def create_ticket(
     customer_id = str(current_user.id)
 
     try:
-        ticket_number = f"TKT-{token_hex(4).upper()}"
-
-        ticket_result = (
-            supabase_admin
-            .table("support_tickets")
-            .insert(
-                {
-                    "ticket_number": ticket_number,
-                    "customer_id": customer_id,
-                    "order_id": payload.order_id,
-                    "subject": payload.subject,
-                    "category": payload.category,
-                    "priority": payload.priority,
-                    "status": "open",
-                }
-            )
-            .execute()
+        ticket, message = create_customer_ticket(
+            customer_id, payload.model_dump()
         )
-
-        if not ticket_result.data:
+        if not ticket:
             raise HTTPException(
                 status_code=500,
                 detail="Unable to create support ticket",
             )
 
-        ticket = ticket_result.data[0]
-
-        message_result = (
-            supabase_admin
-            .table("support_messages")
-            .insert(
-                {
-                    "ticket_id": ticket["id"],
-                    "sender_type": "customer",
-                    "sender_id": customer_id,
-                    "message": payload.message,
-                }
-            )
-            .execute()
-        )
-
         return {
             "ticket": ticket,
-            "message": (
-                message_result.data[0]
-                if message_result.data
-                else None
-            ),
+            "message": message,
         }
 
     except HTTPException:
@@ -88,17 +55,8 @@ def get_my_tickets(
     customer_id = str(current_user.id)
 
     try:
-        result = (
-            supabase_admin
-            .table("support_tickets")
-            .select("*")
-            .eq("customer_id", customer_id)
-            .order("created_at", desc=True)
-            .execute()
-        )
-
         return {
-            "items": result.data or [],
+            "items": list_tickets(customer_id),
         }
 
     except Exception as exc:
@@ -116,34 +74,16 @@ def get_my_ticket(
     customer_id = str(current_user.id)
 
     try:
-        ticket_result = (
-            supabase_admin
-            .table("support_tickets")
-            .select("*")
-            .eq("id", ticket_id)
-            .eq("customer_id", customer_id)
-            .maybe_single()
-            .execute()
-        )
-
-        if not ticket_result.data:
+        ticket, messages = get_ticket(customer_id, ticket_id)
+        if not ticket:
             raise HTTPException(
                 status_code=404,
                 detail="Support ticket not found",
             )
 
-        messages_result = (
-            supabase_admin
-            .table("support_messages")
-            .select("*")
-            .eq("ticket_id", ticket_id)
-            .order("created_at")
-            .execute()
-        )
-
         return {
-            "ticket": ticket_result.data,
-            "messages": messages_result.data or [],
+            "ticket": ticket,
+            "messages": messages,
         }
 
     except HTTPException:
@@ -165,49 +105,28 @@ def reply_to_ticket(
     customer_id = str(current_user.id)
 
     try:
-        ticket_result = (
-            supabase_admin
-            .table("support_tickets")
-            .select("id,status")
-            .eq("id", ticket_id)
-            .eq("customer_id", customer_id)
-            .maybe_single()
-            .execute()
+        ticket, message = add_reply(
+            customer_id, ticket_id, payload.message
         )
-
-        if not ticket_result.data:
+        if not ticket:
             raise HTTPException(
                 status_code=404,
                 detail="Support ticket not found",
             )
 
-        if ticket_result.data["status"] == "closed":
+        if ticket["status"] == "closed":
             raise HTTPException(
                 status_code=400,
                 detail="This ticket is closed",
             )
 
-        result = (
-            supabase_admin
-            .table("support_messages")
-            .insert(
-                {
-                    "ticket_id": ticket_id,
-                    "sender_type": "customer",
-                    "sender_id": customer_id,
-                    "message": payload.message,
-                }
-            )
-            .execute()
-        )
-
-        if not result.data:
+        if not message:
             raise HTTPException(
                 status_code=500,
                 detail="Unable to send reply",
             )
 
-        return result.data[0]
+        return message
 
     except HTTPException:
         raise

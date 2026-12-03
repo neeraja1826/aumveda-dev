@@ -4,7 +4,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.api.routes.orders import get_current_customer_id
-from app.core.supabase import supabase
+from app.services.customer.notifications_service import (
+    list_notifications,
+    mark_all_read,
+    mark_read,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -21,27 +25,8 @@ def list_customer_notifications(
     customer_id: str = Depends(get_current_customer_id),
 ):
     try:
-        notifications_result = (
-            supabase.table("notifications")
-            .select(
-                "id, title, message, notification_type, reference_type, "
-                "reference_id, is_read, created_at",
-                count="exact",
-            )
-            .eq("recipient_id", str(customer_id))
-            .eq("recipient_role", "customer")
-            .order("created_at", desc=True)
-            .range(offset, offset + limit - 1)
-            .execute()
-        )
-        unread_result = (
-            supabase.table("notifications")
-            .select("id", count="exact")
-            .eq("recipient_id", str(customer_id))
-            .eq("recipient_role", "customer")
-            .eq("is_read", False)
-            .limit(1)
-            .execute()
+        notifications_result, unread_result = list_notifications(
+            customer_id, limit, offset
         )
 
         return {
@@ -68,15 +53,7 @@ def mark_all_customer_notifications_read(
     customer_id: str = Depends(get_current_customer_id),
 ):
     try:
-        result = (
-            supabase.table("notifications")
-            .update({"is_read": True})
-            .eq("recipient_id", str(customer_id))
-            .eq("recipient_role", "customer")
-            .eq("is_read", False)
-            .select("id")
-            .execute()
-        )
+        result = mark_all_read(customer_id)
 
         return {
             "message": "All notifications marked as read.",
@@ -100,15 +77,7 @@ def mark_customer_notification_read(
     customer_id: str = Depends(get_current_customer_id),
 ):
     try:
-        result = (
-            supabase.table("notifications")
-            .update({"is_read": True})
-            .eq("id", str(notification_id))
-            .eq("recipient_id", str(customer_id))
-            .eq("recipient_role", "customer")
-            .select("id, is_read")
-            .execute()
-        )
+        result = mark_read(customer_id, str(notification_id))
 
         if not result.data:
             raise HTTPException(

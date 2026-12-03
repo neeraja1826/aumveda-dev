@@ -1,6 +1,6 @@
 
 import logging
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -8,14 +8,17 @@ from pydantic import BaseModel, Field, ValidationError
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from app.api.routes.orders import (
-    execute_supabase_read,
     get_current_customer_id,
 )
-from app.core.supabase import supabase, supabase_admin
+from app.services.customer.reviews_service import (
+    ReviewServiceError,
+    create_review as save_customer_review,
+    get_order_reviews,
+    get_product_reviews as load_product_reviews,
+)
 from app.services.vendor.product_image_service import (
     ALLOWED_IMAGE_TYPES,
     MAX_IMAGE_SIZE_BYTES,
-    PRODUCT_IMAGE_BUCKET,
 )
 
 router = APIRouter(
@@ -135,26 +138,11 @@ async def _read_review_image(
     return image_bytes, content_type, extension
 
 
-def _remove_review_image(storage_path: str) -> None:
-    try:
-        supabase_admin.storage.from_(
-            PRODUCT_IMAGE_BUCKET
-        ).remove([storage_path])
-    except Exception:
-        logger.exception(
-            "Could not clean up review image %s",
-            storage_path,
-        )
-
-
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_review(
     request: Request,
     customer_id: str = Depends(get_current_customer_id),
 ):
-    image_storage_path = None
-    review_saved = False
-
     try:
         payload, image_file = await _parse_review_request(request)
 
@@ -164,171 +152,46 @@ async def create_review(
                 detail="Please provide a review title or written feedback.",
             )
 
-        # Verify that the product exists.
-        product_result = (
-            supabase.table("products")
-            .select("id")
-            .eq("id", str(payload.product_id))
-            .limit(1)
-            .execute()
-        )
-
-        if not product_result.data:
-            raise HTTPException(
-                status_code=404,
-                detail="Product not found.",
-            )
-
-       
-        # Verify the purchase using the customer's orders and order items.
-        orders_result = (
-            supabase.table("orders")
-            .select("id")
-            .eq("customer_id", str(customer_id))
-            .eq("status", "delivered")
-            .execute()
-            )
-
-        order_ids = [
-            order["id"]
-            for order in (orders_result.data or [])
-        ]
-
-        if not order_ids:
-            raise HTTPException(
-                status_code=403,
-                detail="You must purchase this product before reviewing it.",
-            )
-
-        order_items_query = (
-            supabase.table("order_items")
-            .select("id, product_id, order_id")
-            .in_("order_id", order_ids)
-            .eq("product_id", str(payload.product_id))
-        )
-
-        if payload.order_item_id:
-            order_items_query = order_items_query.eq(
-                "id", str(payload.order_item_id)
-            )
-
-        purchased_items = order_items_query.limit(1).execute()
-
-        if not purchased_items.data:
-            logger.warning(
-                "Review purchase check failed: customer_id=%s, "
-                "product_id=%s, order_ids=%s",
-                customer_id,
-                payload.product_id,
-                order_ids,
-            )
-            raise HTTPException(
-                status_code=403,
-                detail="No matching purchase was found for this product.",
-            )
-
-        verified_order_item_id = purchased_items.data[0]["id"]
-
-        # Prevent multiple reviews for the same purchased item.
-        existing_result = (
-            supabase.table("product_reviews")
-            .select("id")
-            .eq("customer_id", customer_id)
-            .eq("order_item_id", verified_order_item_id)
-            .limit(1)
-            .execute()
-        )
-
-        if existing_result.data:
-            raise HTTPException(
-                status_code=409,
-                detail="You have already reviewed this purchased item.",
-            )
-
-        image_url = None
+        image_data = None
         if image_file:
-            image_bytes, content_type, extension = (
-                await _read_review_image(image_file)
+            image_data = await _read_review_image(image_file)
+
+        try:
+            review = save_customer_review(
+                customer_id,
+                payload.model_dump(),
+                image_data,
             )
-            image_storage_path = (
-                f"reviews/{uuid4().hex}{extension}"
-            )
-            try:
-                supabase_admin.storage.from_(
-                    PRODUCT_IMAGE_BUCKET
-                ).upload(
-                    image_storage_path,
-                    image_bytes,
-                    file_options={
-                        "content-type": content_type,
-                        "upsert": "false",
-                    },
-                )
-                public_url = supabase_admin.storage.from_(
-                    PRODUCT_IMAGE_BUCKET
-                ).get_public_url(image_storage_path)
-                if isinstance(public_url, dict):
-                    image_url = (
-                        public_url.get("publicUrl")
-                        or public_url.get("public_url")
-                    )
-                else:
-                    image_url = str(public_url)
-                if not image_url:
-                    raise RuntimeError(
-                        "Supabase did not return a public review image URL."
-                    )
-            except Exception as exc:
-                _remove_review_image(image_storage_path)
-                image_storage_path = None
-                raise HTTPException(
-                    status_code=500,
-                    detail="Unable to upload the review image.",
-                ) from exc
-
-        review_data = {
-            "product_id": str(payload.product_id),
-            "customer_id": customer_id,
-            "order_item_id": verified_order_item_id,
-            "rating": payload.rating,
-            "title": payload.title.strip() if payload.title else None,
-            "review_text": (
-                payload.review_text.strip()
-                if payload.review_text
-                else None
-            ),
-            "image_url": image_url,
-            "status": "approved",
-        }
-
-        result = (
-            supabase.table("product_reviews")
-            .insert(review_data)
-            .execute()
-        )
-
-        if not result.data:
-            raise HTTPException(
-                status_code=500,
-                detail="The review could not be saved.",
-            )
-
-        review_saved = True
+        except ReviewServiceError as exc:
+            errors = {
+                "product_not_found": (404, "Product not found."),
+                "purchase_required": (
+                    403, "You must purchase this product before reviewing it."
+                ),
+                "matching_purchase_required": (
+                    403, "No matching purchase was found for this product."
+                ),
+                "duplicate_review": (
+                    409, "You have already reviewed this purchased item."
+                ),
+                "image_upload_failed": (
+                    500, "Unable to upload the review image."
+                ),
+                "review_save_failed": (500, "The review could not be saved."),
+            }
+            code, detail = errors[exc.code]
+            raise HTTPException(status_code=code, detail=detail) from exc
         return {
             "status": "success",
             "message": "Your review is published and now visible.",
-            "data": result.data[0],
+            "data": review,
         }
 
     except HTTPException:
-        if image_storage_path and not review_saved:
-            _remove_review_image(image_storage_path)
         raise
     except RequestValidationError:
         raise
     except Exception as exc:
-        if image_storage_path and not review_saved:
-            _remove_review_image(image_storage_path)
         logger.exception("Failed to submit product review")
         raise HTTPException(
             status_code=500,
@@ -339,21 +202,12 @@ async def create_review(
 @router.get("/product/{product_id}")
 def get_product_reviews(product_id: UUID):
     try:
-        result = (
-            supabase.table("product_reviews")
-            .select(
-                "id, product_id, rating, title, review_text, "
-                "image_url, created_at"
-            )
-            .eq("product_id", str(product_id))
-            .order("created_at", desc=True)
-            .execute()
-        )
+        data = load_product_reviews(str(product_id))
 
         return {
             "status": "success",
-            "count": len(result.data or []),
-            "data": result.data or [],
+            "count": len(data),
+            "data": data,
         }
 
     except Exception as exc:
@@ -370,44 +224,12 @@ def get_customer_order_reviews(
     customer_id: str = Depends(get_current_customer_id),
 ):
     try:
-        order_result = execute_supabase_read(
-            supabase.table("orders")
-            .select("id")
-            .eq("id", str(order_id))
-            .eq("customer_id", str(customer_id))
-            .limit(1)
-        )
-
-        if not order_result.data:
+        reviews = get_order_reviews(customer_id, str(order_id))
+        if reviews is None:
             raise HTTPException(
                 status_code=404,
                 detail="Order not found.",
             )
-
-        order_items_result = execute_supabase_read(
-            supabase.table("order_items")
-            .select("id")
-            .eq("order_id", str(order_id))
-        )
-        order_item_ids = [
-            str(item["id"])
-            for item in order_items_result.data or []
-            if item.get("id")
-        ]
-
-        reviews = []
-        if order_item_ids:
-            reviews_result = execute_supabase_read(
-                supabase.table("product_reviews")
-                .select(
-                    "id, order_item_id, product_id, rating, title, "
-                    "review_text, image_url, created_at"
-                )
-                .eq("customer_id", str(customer_id))
-                .in_("order_item_id", order_item_ids)
-                .order("created_at", desc=True)
-            )
-            reviews = reviews_result.data or []
 
         return {
             "status": "success",

@@ -2,7 +2,7 @@ import logging
 
 from fastapi import APIRouter, HTTPException
 
-from app.core.supabase import supabase_admin
+from app.services.customer.categories_service import get_category, list_categories
 
 router = APIRouter(
     prefix="/categories",
@@ -11,69 +11,10 @@ router = APIRouter(
 
 logger = logging.getLogger(__name__)
 
-CATEGORY_FIELDS = """
-    id,
-    parent_id,
-    name,
-    slug,
-    description,
-    image_url,
-    is_active,
-    home_sort_order,
-    sort_order
-"""
-
-MAX_SUBCATEGORIES = 5
-
-
 @router.get("")
 async def categories():
     try:
-        # Fetch active categories.
-        response = (
-            supabase_admin
-            .table("categories")
-            .select(CATEGORY_FIELDS)
-            .eq("is_active", True)
-            .order("sort_order")
-            .execute()
-        )
-
-        all_categories = response.data or []
-
-        # Separate parent categories and subcategories.
-        subcategories_by_parent = {}
-
-        for item in all_categories:
-            parent_id = item.get("parent_id")
-
-            if parent_id:
-                subcategories_by_parent.setdefault(
-                    str(parent_id),
-                    []
-                ).append(item)
-
-        parents = []
-
-        for item in all_categories:
-            # Only include parent categories.
-            if item.get("parent_id") is not None:
-                continue
-
-            parent_id = str(item["id"])
-
-            # Keep only the top 5 subcategories.
-            subcategories = subcategories_by_parent.get(
-                parent_id,
-                []
-            )[:MAX_SUBCATEGORIES]
-
-            category = {
-                **item,
-                "subcategories": subcategories,
-            }
-
-            parents.append(category)
+        parents = list_categories()
 
         return {
             "status": "success",
@@ -93,44 +34,12 @@ async def categories():
 @router.get("/{slug}")
 async def category(slug: str):
     try:
-        response = (
-            supabase_admin
-            .table("categories")
-            .select(CATEGORY_FIELDS)
-            .eq("slug", slug)
-            .eq("is_active", True)
-            .limit(1)
-            .execute()
-        )
-
-        data = response.data or []
-
-        if not data:
+        selected_category = get_category(slug)
+        if not selected_category:
             raise HTTPException(
                 status_code=404,
                 detail="Category not found.",
             )
-
-        selected_category = data[0]
-
-        # Fetch active subcategories.
-        children_response = (
-            supabase_admin
-            .table("categories")
-            .select(CATEGORY_FIELDS)
-            .eq(
-                "parent_id",
-                selected_category["id"]
-            )
-            .eq("is_active", True)
-            .order("sort_order")
-            .execute()
-        )
-
-        # Keep only the top 5 subcategories.
-        selected_category["subcategories"] = (
-            children_response.data or []
-        )[:MAX_SUBCATEGORIES]
 
         return {
             "status": "success",

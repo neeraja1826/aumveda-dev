@@ -19,14 +19,11 @@ router = APIRouter(
 # ============================================================
 # VENDOR DASHBOARD
 #
-# OWNER ONLY (TEMPORARY SECURITY RESTRICTION)
+# OWNER-ONLY ACCESS POLICY
 #
-# The dashboard service has not yet been audited
-# for financial fields.
-#
-# Once we create a sanitized operational dashboard,
-# permitted staff members can be allowed to access
-# that separate response.
+# This response includes financial fields. Staff
+# access must use a separately authorized,
+# sanitized dashboard response.
 # ============================================================
 
 @router.get("")

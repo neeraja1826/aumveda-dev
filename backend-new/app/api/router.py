@@ -6,15 +6,16 @@ from app.api.admin import (
     categories as admin_categories,
     customers as admin_customers,
     dashboard as admin_dashboard,
+    activity as admin_activity,
     finance as admin_finance,
     inventory as admin_inventory,
     orders as admin_orders,
     products as admin_products,
+    product_images as admin_product_images,
     returns as admin_returns,
     reviews as admin_reviews,
     settings as admin_settings,
     vendors as admin_vendors,
-    product_images as admin_product_images,
     coupons as admin_coupons,
     notifications as admin_notifications,
     support as admin_support,
@@ -65,7 +66,6 @@ api_router.include_router(wishlist.router)
 api_router.include_router(cart.router)
 api_router.include_router(orders.router)
 api_router.include_router(notifications.router)
-api_router.include_router(admin_product_images.router)
 api_router.include_router(support.router)
 api_router.include_router(site_settings.router)
 api_router.include_router(vendor_router)
@@ -76,9 +76,11 @@ api_router.include_router(chatbot.router)
 # ============================================================
 
 api_router.include_router(admin_dashboard.router)
+api_router.include_router(admin_activity.router)
 api_router.include_router(admin_banners.router)
 api_router.include_router(admin_vendors.router)
 api_router.include_router(admin_products.router)
+api_router.include_router(admin_product_images.router)
 api_router.include_router(admin_categories.router)
 api_router.include_router(admin_customers.router)
 api_router.include_router(admin_orders.router)

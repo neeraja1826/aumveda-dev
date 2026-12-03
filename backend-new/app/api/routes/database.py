@@ -2,7 +2,9 @@ import logging
 
 from fastapi import APIRouter, HTTPException, status
 
-from app.core.supabase import supabase
+from app.services.customer.database_service import (
+    check_database_connection,
+)
 
 
 router = APIRouter(
@@ -15,20 +17,14 @@ logger = logging.getLogger(__name__)
 @router.get("/database-test")
 async def database_test():
     try:
-        response = (
-            supabase
-            .table("categories")
-            .select("id")
-            .limit(1)
-            .execute()
-        )
+        records_returned = check_database_connection()
 
         return {
             "status": "ok",
             "database": "connected",
             "provider": "Supabase PostgreSQL",
             "test_table": "categories",
-            "records_returned": len(response.data or []),
+            "records_returned": records_returned,
         }
 
     except Exception:

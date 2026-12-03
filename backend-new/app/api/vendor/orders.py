@@ -135,6 +135,8 @@ def vendor_update_order_item_status(
         new_status=
             payload.status,
 
+        vendor_context=vendor_context,
+
     )
 
 
@@ -184,6 +186,8 @@ def vendor_bulk_order_status(
 
         all_items=
             payload.all_items,
+
+        vendor_context=vendor_context,
 
     )
 

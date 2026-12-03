@@ -3,7 +3,24 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Query, status
 
-from app.core.supabase import supabase
+from app.services.customer.home_service import (
+    fetch_banners,
+    fetch_bundles,
+    fetch_concern_categories,
+    fetch_concern_sales,
+    fetch_featured_products as load_featured_products,
+    fetch_hero_banner,
+    fetch_home_categories as load_home_categories,
+    fetch_home_configuration,
+    fetch_home_coupons as load_home_coupons,
+    fetch_new_arrivals as load_new_arrivals,
+    fetch_product_candidates as load_product_candidates,
+    get_active_web_banners as load_active_web_banners,
+    load_categories_for_section,
+    load_product_images as fetch_product_images,
+    load_product_variants as fetch_product_variants,
+    fetch_category_campaigns,
+)
 
 
 router = APIRouter(
@@ -190,21 +207,11 @@ def resolve_categories(section, items):
     if not category_ids:
         return []
 
-    response = (
-        supabase
-        .table("categories")
-        .select(
-            "id,name,slug,description,image_url,"
-            "parent_id,sort_order"
-        )
-        .in_("id", category_ids)
-        .eq("is_active", True)
-        .execute()
-    )
+    categories = load_categories_for_section(category_ids)
 
     indexed = {
         str(category["id"]): category
-        for category in response.data or []
+        for category in categories
     }
 
     result = []
@@ -228,22 +235,9 @@ def load_product_variants(product_ids):
     if not product_ids:
         return {}
 
-    response = (
-        supabase
-        .table("product_variants")
-        .select(
-            "id,product_id,sku,name,price,"
-            "compare_at_price,stock_quantity,"
-            "attributes,is_active"
-        )
-        .in_("product_id", product_ids)
-        .eq("is_active", True)
-        .execute()
-    )
-
     grouped = {}
 
-    for variant in response.data or []:
+    for variant in fetch_product_variants(product_ids):
         if variant.get("price") is None:
             continue
 
@@ -264,21 +258,9 @@ def load_product_images(product_ids):
     if not product_ids:
         return {}
 
-    response = (
-        supabase
-        .table("product_images")
-        .select(
-            "id,product_id,image_url,alt_text,"
-            "is_primary,sort_order"
-        )
-        .in_("product_id", product_ids)
-        .order("sort_order")
-        .execute()
-    )
-
     grouped = {}
 
-    for image in response.data or []:
+    for image in fetch_product_images(product_ids):
         grouped.setdefault(
             str(image["product_id"]),
             [],
@@ -455,105 +437,15 @@ def fetch_product_candidates(
     Automatic selections use existing catalog flags.
     """
 
-    mode = (
-        section.get("selection_mode")
-        or "manual"
-    )
-
-    query = (
-        supabase
-        .table("products")
-        .select(
-            "id,name,slug,short_description,"
-            "category_id,is_featured,"
-            "average_rating,review_count,created_at"
-        )
-        .eq("status", "active")
-    )
-
     manual_ids = []
 
-    if mode == "manual":
+    if section.get("selection_mode", "manual") == "manual":
         manual_ids = selected_target_ids(
             items,
             "product",
         )
 
-        if not manual_ids:
-            return []
-
-        query = query.in_(
-            "id",
-            manual_ids,
-        )
-
-    elif mode == "featured":
-        query = query.eq(
-            "is_featured",
-            True,
-        )
-
-    elif mode == "category":
-        category_id = section.get(
-            "category_id"
-        )
-
-        if not category_id:
-            return []
-
-        category_response = (
-            supabase
-            .table("categories")
-            .select("id")
-            .eq("id", category_id)
-            .eq("is_active", True)
-            .limit(1)
-            .execute()
-        )
-
-        if not category_response.data:
-            return []
-
-        query = query.eq(
-            "category_id",
-            category_id,
-        )
-
-    elif mode in (
-        "discounted",
-        "latest",
-    ):
-        pass
-
-    else:
-        return []
-
-    if mode == "manual":
-        response = query.execute()
-
-        indexed = {
-            str(product["id"]): product
-            for product in response.data or []
-        }
-
-        return [
-            indexed[str(product_id)]
-            for product_id in manual_ids
-            if str(product_id)
-            in indexed
-        ]
-
-    response = (
-        query
-        .order(
-            "created_at",
-            desc=True,
-        )
-        .limit(500)
-        .execute()
-    )
-
-    return response.data or []
+    return load_product_candidates(section, manual_ids)
 
 
 def resolve_products(
@@ -683,35 +575,13 @@ async def get_home_configuration(
         # ------------------------------------------------------
         # Fetch published and visible homepage sections
         # ------------------------------------------------------
-        sections_response = (
-            supabase
-            .table("homepage_sections")
-            .select("*")
-            .eq(
-                "publish_status",
-                "published",
-            )
-            .eq(
-                "is_visible",
-                True,
-            )
-            .eq(
-                "platform",
-                platform,
-            )
-            .eq(
-                "page_key",
-                page,
-            )
-            .order("sort_order")
-            .execute()
+        section_rows, item_rows, settings_rows = fetch_home_configuration(
+            platform, page, now
         )
 
         sections = [
             section
-            for section in (
-                sections_response.data or []
-            )
+            for section in section_rows
             if is_published(
                 section,
                 now,
@@ -730,34 +600,7 @@ async def get_home_configuration(
         # Fetch published and visible homepage items
         # ------------------------------------------------------
         if sections:
-            section_ids = [
-                section["id"]
-                for section in sections
-            ]
-
-            items_response = (
-                supabase
-                .table("homepage_items")
-                .select("*")
-                .in_(
-                    "section_id",
-                    section_ids,
-                )
-                .eq(
-                    "publish_status",
-                    "published",
-                )
-                .eq(
-                    "is_visible",
-                    True,
-                )
-                .order("sort_order")
-                .execute()
-            )
-
-            for item in (
-                items_response.data or []
-            ):
+            for item in item_rows:
                 if not is_published(
                     item,
                     now,
@@ -875,23 +718,10 @@ async def get_home_configuration(
         # ------------------------------------------------------
         # Fetch homepage settings
         # ------------------------------------------------------
-        settings_response = (
-            supabase
-            .table("homepage_settings")
-            .select(
-                "setting_key,setting_value"
-            )
-            .eq(
-                "is_active",
-                True,
-            )
-            .execute()
-        )
-
         settings = {}
 
         for setting in (
-            settings_response.data or []
+            settings_rows
         ):
             key = setting.get(
                 "setting_key"
@@ -938,34 +768,11 @@ async def get_home_configuration(
 @router.get("/categories")
 async def get_home_categories():
     try:
-        response = (
-            supabase
-            .table("categories")
-            .select(
-                "id,"
-                "name,"
-                "slug,"
-                "description,"
-                "image_url,"
-                "home_sort_order"
-            )
-            .eq(
-                "show_on_home",
-                True,
-            )
-            .eq(
-                "is_active",
-                True,
-            )
-            .order(
-                "home_sort_order"
-            )
-            .execute()
-        )
+        categories = load_home_categories()
 
         return {
             "status": "success",
-            "data": response.data or [],
+            "data": categories,
         }
 
     except Exception:
@@ -991,54 +798,11 @@ async def get_home_categories():
 @router.get("/featured-products")
 async def get_featured_products():
     try:
-        response = (
-            supabase
-            .table("products")
-            .select(
-                """
-                id,
-                name,
-                slug,
-                short_description,
-                average_rating,
-                review_count,
-                product_variants(
-                    id,
-                    name,
-                    price,
-                    compare_at_price,
-                    stock_quantity,
-                    attributes
-                ),
-                product_images(
-                    id,
-                    image_url,
-                    alt_text,
-                    is_primary,
-                    sort_order
-                )
-                """
-            )
-            .eq(
-                "is_featured",
-                True,
-            )
-            .eq(
-                "status",
-                "active",
-            )
-            .order(
-                "created_at",
-                desc=False,
-            )
-            .execute()
-        )
+        product_rows = load_featured_products()
 
         products = []
 
-        for product in (
-            response.data or []
-        ):
+        for product in product_rows:
             variants = (
                 product.get(
                     "product_variants"
@@ -1160,41 +924,14 @@ async def get_featured_products():
 @router.get("/bundles")
 async def get_home_bundles():
     try:
-        response = (
-            supabase
-            .table("wellness_bundles")
-            .select(
-                """
-                id,
-                name,
-                description,
-                image_url,
-                discount_percentage,
-                wellness_bundle_items(
-                    id,
-                    product_id,
-                    quantity,
-                    sort_order
-                )
-                """
-            )
-            .eq(
-                "is_active",
-                True,
-            )
-            .order(
-                "created_at",
-                desc=True,
-            )
-            .execute()
-        )
+        bundles = fetch_bundles()
 
         return {
             "status": "success",
             "count": len(
-                response.data or []
+                bundles
             ),
-            "data": response.data or [],
+            "data": bundles,
         }
 
     except Exception:
@@ -1227,40 +964,7 @@ async def get_home_hero():
     now = datetime.now(timezone.utc).isoformat()
 
     try:
-        response = (
-            supabase
-            .table("banners")
-            .select(
-                """
-                id,
-                title,
-                subtitle,
-                description,
-                image_url,
-                mobile_image_url,
-                video_url,
-                target_type,
-                target_id,
-                target_url,
-                sort_order,
-                metadata,
-                starts_at,
-                ends_at
-                """
-            )
-            .eq("platform", "web")
-            .eq("placement", "hero")
-            .eq("is_visible", True)
-            .eq("publish_status", "published")
-            .or_(f"starts_at.is.null,starts_at.lte.{now}")
-            .or_(f"ends_at.is.null,ends_at.gt.{now}")
-            .order("sort_order", desc=False)
-            .order("created_at", desc=False)
-            .limit(1)
-            .execute()
-        )
-
-        banner = (response.data or [None])[0]
+        banner = (fetch_hero_banner() or [None])[0]
 
         if not banner:
             raise HTTPException(
@@ -1300,37 +1004,7 @@ async def get_home_hero():
 
 
 def _get_active_web_banners(placement: str):
-    now = datetime.now(timezone.utc).isoformat()
-    response = (
-        supabase
-        .table("banners")
-        .select(
-            """
-            id,
-            title,
-            subtitle,
-            description,
-            image_url,
-            target_type,
-            target_id,
-            target_url,
-            sort_order,
-            metadata,
-            starts_at,
-            ends_at
-            """
-        )
-        .eq("platform", "web")
-        .eq("placement", placement)
-        .eq("is_visible", True)
-        .eq("publish_status", "published")
-        .or_(f"starts_at.is.null,starts_at.lte.{now}")
-        .or_(f"ends_at.is.null,ends_at.gt.{now}")
-        .order("sort_order", desc=False)
-        .order("created_at", desc=False)
-        .execute()
-    )
-    return response.data or []
+    return load_active_web_banners(placement)
 
 
 @router.get("/web-hero-banners")
@@ -1374,25 +1048,11 @@ def get_main_promo_banners():
 @router.get("/shop-by-concern")
 async def get_shop_by_concern():
     try:
-        categories_response = (
-            supabase
-            .table("categories")
-            .select(
-                "id,name,slug,image_url,parent_id"
-            )
-            .eq(
-                "is_active",
-                True,
-            )
-            .execute()
-        )
+        category_rows = fetch_concern_categories()
 
         subcategory_sales = {}
 
-        for category in (
-            categories_response.data
-            or []
-        ):
+        for category in category_rows:
             if not category.get(
                 "parent_id"
             ):
@@ -1419,47 +1079,7 @@ async def get_shop_by_concern():
                 "total_orders": set(),
             }
 
-        response = (
-            supabase
-            .table("order_items")
-            .select(
-                """
-                quantity,
-                order:orders!inner(
-                    id,
-                    status
-                ),
-                product:products!inner(
-                    id,
-                    category:categories!inner(
-                        id,
-                        name,
-                        slug,
-                        image_url,
-                        parent_id,
-                        is_active
-                    )
-                )
-                """
-            )
-            .eq(
-                "status",
-                "delivered",
-            )
-            .eq(
-                "order.status",
-                "delivered",
-            )
-            .eq(
-                "product.category.is_active",
-                True,
-            )
-            .execute()
-        )
-
-        for item in (
-            response.data or []
-        ):
+        for item in fetch_concern_sales():
             product = (
                 item.get("product")
                 or {}
@@ -1567,56 +1187,7 @@ async def get_home_coupons(
     ),
 ):
     try:
-        now = (
-            datetime.now(
-                timezone.utc
-            ).isoformat()
-        )
-
-        response = (
-            supabase
-            .table("coupons")
-            .select(
-                """
-                id,
-                code,
-                description,
-                discount_type,
-                discount_value,
-                min_order_value,
-                max_discount_amount,
-                starts_at,
-                expires_at,
-                first_order_only,
-                display_locations
-                """
-            )
-            .eq(
-                "is_active",
-                True,
-            )
-            .contains(
-                "display_locations",
-                [placement],
-            )
-            .lte(
-                "starts_at",
-                now,
-            )
-            .gt(
-                "expires_at",
-                now,
-            )
-            .order(
-                "created_at",
-                desc=True,
-            )
-            .execute()
-        )
-
-        coupons = (
-            response.data or []
-        )
+        coupons = load_home_coupons(placement)
 
         return {
             "status": "success",
@@ -1645,52 +1216,11 @@ async def get_home_coupons(
 @router.get("/new-arrivals")
 async def get_new_arrivals():
     try:
-        response = (
-            supabase
-            .table("products")
-            .select(
-                """
-                id,
-                name,
-                slug,
-                short_description,
-                average_rating,
-                review_count,
-                created_at,
-                product_variants(
-                    id,
-                    name,
-                    price,
-                    compare_at_price,
-                    stock_quantity,
-                    attributes
-                ),
-                product_images(
-                    id,
-                    image_url,
-                    alt_text,
-                    is_primary,
-                    sort_order
-                )
-                """
-            )
-            .eq(
-                "status",
-                "active",
-            )
-            .order(
-                "created_at",
-                desc=True,
-            )
-            .limit(10)
-            .execute()
-        )
+        product_rows = load_new_arrivals()
 
         products = []
 
-        for product in (
-            response.data or []
-        ):
+        for product in product_rows:
             variants = (
                 product.get(
                     "product_variants"
@@ -1815,45 +1345,14 @@ async def get_new_arrivals():
 @router.get("/app-banners")
 async def get_app_banners():
     try:
-        response = (
-            supabase
-            .table("banners")
-            .select("*")
-            .eq(
-                "platform",
-                "app",
-            )
-            .eq(
-                "placement",
-                "home",
-            )
-            .eq(
-                "is_visible",
-                True,
-            )
-            .eq(
-                "publish_status",
-                "published",
-            )
-            .or_(
-                f"starts_at.is.null,starts_at.lte.{datetime.now(timezone.utc).isoformat()}"
-            )
-            .or_(
-                f"ends_at.is.null,ends_at.gt.{datetime.now(timezone.utc).isoformat()}"
-            )
-            .order(
-                "sort_order",
-                desc=False,
-            )
-            .execute()
-        )
+        banners = fetch_banners("app", "home")
 
         return {
             "status": "success",
             "count": len(
-                response.data or []
+                banners
             ),
-            "data": response.data or [],
+            "data": banners,
         }
 
     except Exception:
@@ -1891,75 +1390,7 @@ async def get_category_banners():
     """
 
     try:
-        now = (
-            datetime.now(
-                timezone.utc
-            ).isoformat()
-        )
-
-        response = (
-            supabase
-            .table("banners")
-            .select(
-                """
-                id,
-                category_id,
-                title,
-                subtitle,
-                image_url,
-                mobile_image_url,
-                target_type,
-                target_id,
-                target_url,
-                sort_order,
-                metadata,
-                starts_at,
-                ends_at,
-                categories(
-                    id,
-                    name,
-                    slug
-                )
-                """
-            )
-            .eq(
-                "platform",
-                "app",
-            )
-            .eq(
-                "placement",
-                "category",
-            )
-            .eq(
-                "is_visible",
-                True,
-            )
-            .eq(
-                "publish_status",
-                "published",
-            )
-            .or_(
-                f"starts_at.is.null,"
-                f"starts_at.lte.{now}"
-            )
-            .or_(
-                f"ends_at.is.null,"
-                f"ends_at.gt.{now}"
-            )
-            .order(
-                "sort_order",
-                desc=False,
-            )
-            .order(
-                "created_at",
-                desc=False,
-            )
-            .execute()
-        )
-
-        banners = (
-            response.data or []
-        )
+        banners = fetch_banners("app", "category", with_categories=True)
 
         return {
             "status": "success",
@@ -1988,36 +1419,7 @@ async def get_category_banners():
 @router.get("/category-campaigns")
 async def get_category_campaigns():
     try:
-        response = (
-            supabase
-            .table("category_campaigns")
-            .select(
-                """
-                id,
-                title,
-                image_url,
-                category_id,
-                sort_order,
-                categories(
-                    id,
-                    name,
-                    slug
-                )
-                """
-            )
-            .eq(
-                "is_active",
-                True,
-            )
-            .order(
-                "sort_order"
-            )
-            .execute()
-        )
-
-        campaigns = (
-            response.data or []
-        )
+        campaigns = fetch_category_campaigns()
 
         return {
             "status": "success",

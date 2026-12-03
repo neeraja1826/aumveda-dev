@@ -1,9 +1,14 @@
 
+import logging
 import re
 from uuid import uuid4
 
 from fastapi import HTTPException, status
 from app.core.supabase import supabase_admin
+from app.services.activity_service import record_vendor_activity
+
+
+logger = logging.getLogger(__name__)
 
 
 # ============================================================
@@ -70,9 +75,10 @@ def _raise_server_error(
     if isinstance(exc, HTTPException):
         raise exc
 
+    logger.error("%s: %r", message, exc)
     raise HTTPException(
         status_code=500,
-        detail=f"{message}: {str(exc)}",
+        detail=f"{message}.",
     ) from exc
 
 
@@ -557,6 +563,7 @@ def list_vendor_products(
 def create_vendor_product(
     vendor_id: str,
     payload: dict,
+    vendor_context: dict,
 ) -> dict:
     category_id = payload.get("category_id")
 
@@ -625,6 +632,14 @@ def create_vendor_product(
         product["variants"] = []
         product["variant_count"] = 0
         product["total_stock"] = 0
+        record_vendor_activity(
+            vendor_context,
+            activity_type="product_created",
+            entity_type="product",
+            entity_id=str(product["id"]),
+            new_value={"name": product["name"], "status": product["status"]},
+            metadata={"entity_name": product["name"]},
+        )
 
         return product
 
@@ -670,6 +685,7 @@ def update_vendor_product(
     vendor_id: str,
     product_id: str,
     payload: dict,
+    vendor_context: dict,
 ) -> dict:
     product = _get_owned_product(
         vendor_id,
@@ -762,6 +778,7 @@ def update_vendor_product(
 def archive_vendor_product(
     vendor_id: str,
     product_id: str,
+    vendor_context: dict,
 ) -> dict:
     product = _get_owned_product(
         vendor_id,
@@ -824,6 +841,16 @@ def archive_vendor_product(
                 ),
             )
 
+        record_vendor_activity(
+            vendor_context,
+            activity_type="product_archived",
+            entity_type="product",
+            entity_id=product_id,
+            old_value={"status": current_status},
+            new_value={"status": "archived"},
+            metadata={"entity_name": product.get("name") or "Product"},
+        )
+
         return {
             "message": "Product archived successfully.",
             "product_id": product_id,
@@ -869,6 +896,7 @@ def create_product_variant(
     vendor_id: str,
     product_id: str,
     payload: dict,
+    vendor_context: dict,
 ) -> dict:
     product = _get_owned_product(
         vendor_id,
@@ -951,9 +979,20 @@ def create_product_variant(
                 "Product variant was not created."
             )
 
-        return _normalize_variant(
-            rows[0]
+        variant = _normalize_variant(rows[0])
+        record_vendor_activity(
+            vendor_context,
+            activity_type="product_variant_created",
+            entity_type="product",
+            entity_id=product_id,
+            new_value={
+                "variant_id": str(variant["id"]),
+                "name": variant.get("name"),
+                "is_active": variant.get("is_active"),
+            },
+            metadata={"entity_name": product.get("name") or "Product"},
         )
+        return variant
 
     except Exception as exc:
         _raise_server_error(
@@ -970,6 +1009,7 @@ def update_product_variant(
     vendor_id: str,
     variant_id: str,
     payload: dict,
+    vendor_context: dict,
 ) -> dict:
     variant, product = _get_owned_variant(
         vendor_id,
@@ -1060,9 +1100,26 @@ def update_product_variant(
         rows = response.data or []
 
         if rows:
-            return _normalize_variant(
-                rows[0]
-            )
+            updated_variant = _normalize_variant(rows[0])
+            if update_data:
+                activity_type = "product_variant_updated"
+                if variant.get("is_active") is not updated_variant.get("is_active"):
+                    activity_type = "product_variant_activated"
+                    if updated_variant.get("is_active") is not True:
+                        activity_type = "product_variant_deactivated"
+                record_vendor_activity(
+                    vendor_context,
+                    activity_type=activity_type,
+                    entity_type="product",
+                    entity_id=product_id,
+                    old_value={
+                        key: variant.get(key)
+                        for key in update_data
+                    },
+                    new_value=update_data,
+                    metadata={"entity_name": product.get("name") or "Product"},
+                )
+            return updated_variant
 
         raise HTTPException(
             status_code=404,
@@ -1083,6 +1140,7 @@ def update_product_variant(
 def delete_product_variant(
     vendor_id: str,
     variant_id: str,
+    vendor_context: dict,
 ) -> dict:
     variant, product = _get_owned_variant(
         vendor_id,
@@ -1123,6 +1181,20 @@ def delete_product_variant(
                 detail="Product variant was not found.",
             )
 
+        if variant.get("is_active") is True:
+            record_vendor_activity(
+                vendor_context,
+                activity_type="product_variant_deactivated",
+                entity_type="product",
+                entity_id=product_id,
+                old_value={
+                    "variant_id": variant_id,
+                    "is_active": variant.get("is_active"),
+                },
+                new_value={"variant_id": variant_id, "is_active": False},
+                metadata={"entity_name": product.get("name") or "Product"},
+            )
+
         return {
             "message": (
                 "Product variant deactivated successfully."
@@ -1144,6 +1216,7 @@ def delete_product_variant(
 def submit_vendor_product_for_approval(
     vendor_id: str,
     product_id: str,
+    vendor_context: dict,
 ) -> dict:
     """
     Submit a vendor-owned product for approval.
@@ -1348,6 +1421,16 @@ def submit_vendor_product_for_approval(
                     "submission. Refresh and try again."
                 ),
             )
+
+        record_vendor_activity(
+            vendor_context,
+            activity_type="product_submitted",
+            entity_type="product",
+            entity_id=product_id,
+            old_value={"status": current_status},
+            new_value={"status": "pending"},
+            metadata={"entity_name": product_name},
+        )
 
         return {
             "message": (

@@ -6,6 +6,11 @@ from uuid import UUID
 from fastapi import HTTPException
 
 from app.core.supabase import supabase_admin
+from app.services.activity_service import (
+    get_order_status_history,
+    record_order_status,
+    record_vendor_activity,
+)
 
 from app.services.vendor.order_service import (
     get_vendor_order,
@@ -411,6 +416,10 @@ def get_vendor_order_fulfillment(
         **order,
 
         "items": enhanced_items,
+        "status_history": get_order_status_history(
+            order_id=order_id,
+            vendor_id=vendor_id,
+        ),
 
         "fulfillment_summary": {
 
@@ -466,6 +475,7 @@ def bulk_update_vendor_order_status(
     vendor_id: str,
     order_id: str,
     new_status: str,
+    vendor_context: dict,
     order_item_ids: list | None = None,
     all_items: bool = False,
 ) -> dict:
@@ -635,7 +645,66 @@ def bulk_update_vendor_order_status(
             .execute()
         )
 
-        return _rpc_result(response)
+        result = _rpc_result(response)
+        updated_response = (
+            supabase_admin.table("order_items")
+            .select("id,status,product_name")
+            .eq("vendor_id", vendor_id)
+            .eq("order_id", order_id)
+            .in_("id", item_ids)
+            .execute()
+        )
+        updated_items = updated_response.data or []
+        changed_items = [
+            item
+            for item in updated_items
+            if (
+                items_by_id.get(str(item.get("id")), {}).get("status")
+                != item.get("status")
+            )
+        ]
+        membership = vendor_context.get("membership") or {}
+        role = str(membership.get("member_role") or "staff")
+        profile = vendor_context.get("profile") or {}
+        vendor = vendor_context.get("vendor") or {}
+        actor_name = str(
+            profile.get("full_name")
+            or getattr(vendor_context.get("user"), "email", "")
+            or "Unknown user"
+        )
+        vendor_name = str(
+            vendor.get("business_name")
+            or vendor.get("legal_name")
+            or "Unknown business"
+        )
+        for index, item in enumerate(changed_items):
+            previous_status = items_by_id[str(item["id"])].get("status")
+            record_order_status(
+                order_id=order_id,
+                status=str(item.get("status") or requested_status),
+                changed_by=str(vendor_context["user_id"]),
+                previous_status=str(previous_status or ""),
+                actor_type=(
+                    "vendor" if role.lower() == "owner" else "vendor_staff"
+                ),
+                actor_role=role,
+                vendor_id=vendor_id,
+                order_item_id=str(item["id"]),
+                notes=(
+                    f"Order item status changed to "
+                    f"{item.get('status') or requested_status}."
+                ),
+                notify_admins=index == 0,
+                actor_name=actor_name,
+                vendor_name=vendor_name,
+                entity_name=(
+                    f"{len(changed_items)} order items"
+                    if len(changed_items) > 1
+                    else str(item.get("product_name") or "Order item")
+                ),
+            )
+
+        return result
 
     except HTTPException:
         raise
@@ -662,6 +731,7 @@ def bulk_update_vendor_order_status(
 
 def create_vendor_fulfillment_shipment(
     vendor_id: str,
+    vendor_context: dict,
     order_item_id: str | None = None,
     order_id: str | None = None,
     order_item_ids: list | None = None,
@@ -871,7 +941,7 @@ def create_vendor_fulfillment_shipment(
 
         result["order_item_id"] = item_ids[0]
 
-    return {
+    result_payload = {
 
         **result,
 
@@ -885,6 +955,44 @@ def create_vendor_fulfillment_shipment(
             len(item_ids) > 1,
 
     }
+    shipment_id = (
+        result.get("shipment_id")
+        or result.get("id")
+        or (
+            result.get("shipment", {}).get("id")
+            if isinstance(result.get("shipment"), dict)
+            else None
+        )
+    )
+    if not shipment_id:
+        links = (
+            supabase_admin.table("shipment_items")
+            .select("shipment_id")
+            .in_("order_item_id", item_ids)
+            .execute()
+            .data
+            or []
+        )
+        shipment_ids = {
+            str(link["shipment_id"])
+            for link in links
+            if link.get("shipment_id")
+        }
+        if len(shipment_ids) == 1:
+            shipment_id = shipment_ids.pop()
+    record_vendor_activity(
+        vendor_context,
+        activity_type="shipment_created",
+        entity_type="shipment",
+        entity_id=str(shipment_id) if shipment_id else None,
+        new_value={
+            "order_item_ids": item_ids,
+            "awb_source": awb_source,
+            "courier_name": courier_name,
+        },
+        metadata={"entity_name": "Shipment"},
+    )
+    return result_payload
 
 
 # ============================================================
@@ -895,6 +1003,7 @@ def advance_vendor_fulfillment_shipment(
     vendor_id: str,
     shipment_id: str,
     new_status: str,
+    vendor_context: dict,
     courier_name: str | None = None,
     tracking_number: str | None = None,
 ) -> dict:
@@ -958,5 +1067,6 @@ def advance_vendor_fulfillment_shipment(
         courier_name=courier_name,
 
         tracking_number=awb_number or None,
+        vendor_context=vendor_context,
 
     )

@@ -147,6 +147,8 @@ def vendor_create_shipment(
         courier_name=
             payload.courier_name,
 
+        vendor_context=vendor_context,
+
     )
 
 
@@ -195,6 +197,8 @@ def vendor_update_shipment_status(
 
         tracking_number=
             payload.tracking_number,
+
+        vendor_context=vendor_context,
 
     )
 

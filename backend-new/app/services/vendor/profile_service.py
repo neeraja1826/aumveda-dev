@@ -27,9 +27,10 @@ Security:
 
 Current implementation:
 - GET profile remains available.
-- PATCH profile is temporarily disabled for all
-  direct changes until the approval-request
-  workflow is fully integrated.
+- PATCH rejects direct profile changes; business
+  information changes must use the Admin approval
+  request workflow.
+- Branding changes use the separate Branding API.
 """
 
 import logging
@@ -161,13 +162,13 @@ def get_vendor_profile(
 #
 # PATCH /api/v1/vendor/profile
 #
-# Direct modification is disabled.
+# Direct profile modification is not permitted.
 #
 # All business information changes, including
 # email and phone, require Admin approval.
 #
-# The existing route remains registered for
-# compatibility but cannot mutate vendor data.
+# Submit changes through the Admin approval
+# request workflow; branding has a separate API.
 # ============================================================
 
 def update_vendor_profile(

@@ -5,6 +5,10 @@ from uuid import UUID
 from fastapi import HTTPException
 
 from app.core.supabase import supabase_admin
+from app.services.activity_service import (
+    record_order_status,
+    record_vendor_activity,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -28,6 +32,7 @@ def advance_vendor_shipment(
     vendor_id: str,
     shipment_id: str,
     new_status: str,
+    vendor_context: dict,
     courier_name: str | None = None,
     tracking_number: str | None = None,
 ):
@@ -114,6 +119,37 @@ def advance_vendor_shipment(
 
     shipment = rows[0]
     current_status = shipment["status"]
+
+    try:
+        shipment_items = (
+            supabase_admin.table("shipment_items")
+            .select("order_item_id")
+            .eq("shipment_id", shipment_id)
+            .execute()
+            .data
+            or []
+        )
+        order_item_ids = [
+            str(item["order_item_id"])
+            for item in shipment_items
+            if item.get("order_item_id")
+        ]
+        linked_order_items = (
+            supabase_admin.table("order_items")
+            .select("id,order_id,status,product_name")
+            .eq("vendor_id", vendor_id)
+            .in_("id", order_item_ids)
+            .execute()
+            .data
+            if order_item_ids
+            else []
+        )
+    except Exception as exc:
+        logger.exception("Unable to load shipment order items")
+        raise HTTPException(
+            status_code=503,
+            detail="Unable to verify shipment order items.",
+        ) from exc
 
     # --------------------------------------------------------
     # VERIFY TRANSITION
@@ -236,6 +272,57 @@ def advance_vendor_shipment(
                 "Unexpected shipment update response."
             ),
         )
+
+    if new_status not in {"shipped", "delivered"}:
+        record_vendor_activity(
+            vendor_context,
+            activity_type="shipment_status_changed",
+            entity_type="shipment",
+            entity_id=shipment_id,
+            old_value={"status": current_status},
+            new_value={"status": new_status},
+            metadata={"entity_name": "Shipment"},
+        )
+    if new_status in {"shipped", "delivered"}:
+        admin_notification_sent = False
+        for item in linked_order_items or []:
+            previous_item_status = str(item.get("status") or "")
+            if previous_item_status == new_status:
+                continue
+            role = str(
+                (vendor_context.get("membership") or {}).get("member_role")
+                or "staff"
+            )
+            record_order_status(
+                order_id=str(item.get("order_id") or shipment["order_id"]),
+                status=new_status,
+                changed_by=str(vendor_context["user_id"]),
+                previous_status=previous_item_status,
+                actor_type=(
+                    "vendor" if role.lower() == "owner" else "vendor_staff"
+                ),
+                actor_role=role,
+                vendor_id=vendor_id,
+                order_item_id=str(item["id"]),
+                notes=f"Shipment status changed to {new_status}.",
+                notify_admins=not admin_notification_sent,
+                actor_name=str(
+                    (vendor_context.get("profile") or {}).get("full_name")
+                    or getattr(vendor_context.get("user"), "email", "")
+                    or "Unknown user"
+                ),
+                vendor_name=str(
+                    (vendor_context.get("vendor") or {}).get("business_name")
+                    or (vendor_context.get("vendor") or {}).get("legal_name")
+                    or "Unknown business"
+                ),
+                entity_name=(
+                    f"{len(linked_order_items or [])} order items"
+                    if len(linked_order_items or []) > 1
+                    else str(item.get("product_name") or "Order item")
+                ),
+            )
+            admin_notification_sent = True
 
     # --------------------------------------------------------
     # RETURN THE LATEST SHIPMENT

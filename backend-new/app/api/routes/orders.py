@@ -1,14 +1,10 @@
 import logging
-from datetime import datetime, timezone
 from fastapi.responses import Response
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 from io import BytesIO
 from typing import Literal
 from uuid import UUID
-import time
-import httpx
-
 from fastapi import (
     APIRouter,
     Depends,
@@ -24,8 +20,22 @@ from fastapi.security import (
 from pydantic import BaseModel, Field, field_validator, model_validator
 from decimal import Decimal
 
-from app.core.config import settings
-from app.core.supabase import supabase
+from app.services.customer.orders_service import (
+    create_admin_order_notification as notify_admin_order,
+    create_buy_now_order_rpc,
+    create_order_rpc,
+    execute_supabase_read as run_supabase_read,
+    get_buy_again,
+    get_created_order,
+    get_customer_cart_subtotal as load_customer_cart_subtotal,
+    get_customer_profile,
+    get_invoice_data,
+    get_order_detail,
+    get_order_list,
+    list_available_coupons,
+    validate_access_token,
+    validate_coupon_rpc,
+)
 from app.services.customer_notifications import create_customer_notification
 
 
@@ -147,9 +157,7 @@ def get_current_customer_id(
 
     try:
         auth_response = (
-            supabase
-            .auth
-            .get_user(access_token)
+            validate_access_token(access_token)
         )
 
         user = getattr(
@@ -188,14 +196,7 @@ def get_current_customer_id(
         )
 
     try:
-        profile_response = (
-            supabase
-            .table("profiles")
-            .select("id,role,is_active")
-            .eq("id", user_id)
-            .limit(1)
-            .execute()
-        )
+        profile_response = get_customer_profile(user_id)
 
     except Exception as error:
         logger.exception(
@@ -238,78 +239,7 @@ def get_current_customer_id(
 # ============================================================
 
 def get_customer_cart_subtotal(customer_id: str) -> Decimal:
-    cart_response = (
-        supabase
-        .table("carts")
-        .select("id")
-        .eq("customer_id", customer_id)
-        .order("updated_at", desc=True)
-        .order("created_at", desc=True)
-        .limit(1)
-        .execute()
-    )
-    carts = cart_response.data or []
-
-    if not carts:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Your cart is empty.",
-        )
-
-    item_response = (
-        supabase
-        .table("cart_items")
-        .select("variant_id,quantity")
-        .eq("cart_id", carts[0]["id"])
-        .execute()
-    )
-    items = item_response.data or []
-
-    if not items:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Your cart is empty.",
-        )
-
-    variant_ids = list({
-        item.get("variant_id")
-        for item in items
-        if item.get("variant_id")
-    })
-    if not variant_ids:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Your cart contains an unavailable product.",
-        )
-
-    variant_response = (
-        supabase
-        .table("product_variants")
-        .select("id,price")
-        .in_("id", variant_ids)
-        .execute()
-    )
-    prices = {
-        str(variant["id"]): Decimal(str(variant["price"]))
-        for variant in (variant_response.data or [])
-        if variant.get("price") is not None
-    }
-
-    subtotal = Decimal("0")
-    for item in items:
-        variant_id = str(item.get("variant_id") or "")
-        quantity = item.get("quantity")
-        price = prices.get(variant_id)
-
-        if not price or not isinstance(quantity, int) or quantity <= 0:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Your cart contains an unavailable product.",
-            )
-
-        subtotal += price * quantity
-
-    return subtotal.quantize(Decimal("0.01"))
+    return load_customer_cart_subtotal(customer_id)
 
 
 @router.post("/coupons/validate")
@@ -318,37 +248,13 @@ def validate_customer_coupon(
     customer_id: str = Depends(get_current_customer_id),
 ):
     try:
-        if payload.variant_id:
-            response = (
-                supabase
-                .rpc(
-                    "validate_customer_buy_now_coupon",
-                    {
-                        "p_customer_id": customer_id,
-                        "p_coupon_code": payload.code,
-                        "p_coupon_placement": payload.placement,
-                        "p_variant_id": str(payload.variant_id),
-                        "p_quantity": payload.quantity,
-                    },
-                )
-                .execute()
-            )
-        else:
-            subtotal = get_customer_cart_subtotal(customer_id)
-            response = (
-                supabase
-                .rpc(
-                    "validate_customer_coupon",
-                    {
-                        "p_customer_id": customer_id,
-                        "p_coupon_code": payload.code,
-                        "p_coupon_placement": payload.placement,
-                        "p_subtotal": str(subtotal),
-                        "p_exclude_order_id": None,
-                    },
-                )
-                .execute()
-            )
+        response = validate_coupon_rpc(
+            customer_id,
+            payload.code,
+            payload.placement,
+            str(payload.variant_id) if payload.variant_id else None,
+            payload.quantity,
+        )
 
         quote = response.data
         if isinstance(quote, list):
@@ -388,23 +294,7 @@ def get_available_customer_coupons(
     customer_id: str = Depends(get_current_customer_id),
 ):
     try:
-        now = datetime.now(timezone.utc).isoformat()
-        query = (
-            supabase
-            .table("coupons")
-            .select(
-                "id,code,description,discount_type,discount_value,"
-                "min_order_value,max_discount_amount,starts_at,expires_at,"
-                "first_order_only,display_locations"
-            )
-            .eq("is_active", True)
-            .contains("display_locations", [payload.placement])
-            .lte("starts_at", now)
-            .gt("expires_at", now)
-            .order("created_at", desc=True)
-            .limit(100)
-        )
-        coupons = query.execute().data or []
+        coupons = list_available_coupons(payload.placement)
 
         cart_subtotal = (
             get_customer_cart_subtotal(customer_id)
@@ -415,34 +305,14 @@ def get_available_customer_coupons(
 
         for coupon in coupons:
             if payload.variant_id:
-                quote_response = (
-                    supabase
-                    .rpc(
-                        "validate_customer_buy_now_coupon",
-                        {
-                            "p_customer_id": customer_id,
-                            "p_coupon_code": coupon["code"],
-                            "p_coupon_placement": payload.placement,
-                            "p_variant_id": str(payload.variant_id),
-                            "p_quantity": payload.quantity,
-                        },
-                    )
-                    .execute()
+                quote_response = validate_coupon_rpc(
+                    customer_id, coupon["code"], payload.placement,
+                    str(payload.variant_id), payload.quantity
                 )
             else:
-                quote_response = (
-                    supabase
-                    .rpc(
-                        "validate_customer_coupon",
-                        {
-                            "p_customer_id": customer_id,
-                            "p_coupon_code": coupon["code"],
-                            "p_coupon_placement": payload.placement,
-                            "p_subtotal": str(cart_subtotal),
-                            "p_exclude_order_id": None,
-                        },
-                    )
-                    .execute()
+                quote_response = validate_coupon_rpc(
+                    customer_id, coupon["code"], payload.placement,
+                    None, None, cart_subtotal
                 )
 
             quote = quote_response.data
@@ -484,19 +354,8 @@ def create_order(
         )
 
     try:
-        response = (
-            supabase
-            .rpc(
-                "create_customer_order",
-                {
-                    "p_customer_id": customer_id,
-                    "p_address_id": str(payload.address_id),
-                    "p_payment_method": payload.payment_method,
-                    "p_coupon_code": payload.coupon_code,
-                    "p_coupon_placement": payload.coupon_placement,
-                },
-            )
-            .execute()
+        response = create_order_rpc(
+            customer_id, payload.model_dump()
         )
 
         order = response.data
@@ -559,7 +418,7 @@ def create_order(
         ):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=message,
+                detail="One or more items are unavailable or have insufficient stock.",
             )
 
         if "address" in lower_message:
@@ -577,7 +436,7 @@ def create_order(
         if "coupon" in lower_message:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=message,
+                detail="The selected coupon is invalid or unavailable.",
             )
 
         if (
@@ -586,12 +445,12 @@ def create_order(
         ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=message,
+                detail="The customer account is unavailable.",
             )
 
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to create order: {message}",
+            detail="Failed to create order.",
         )
 
 
@@ -613,32 +472,8 @@ def create_buy_now_order(
 ):
 
     try:
-        function_name = (
-            "create_buy_now_order_with_coupon"
-            if payload.coupon_code
-            else "create_buy_now_order"
-        )
-        rpc_params: dict[str, object] = {
-            "p_customer_id": customer_id,
-            "p_address_id": str(payload.address_id),
-            "p_variant_id": str(payload.variant_id),
-            "p_quantity": payload.quantity,
-            "p_payment_method": "cod",
-        }
-
-        if payload.coupon_code:
-            rpc_params.update({
-                "p_coupon_code": payload.coupon_code,
-                "p_coupon_placement": payload.coupon_placement,
-            })
-
-        response = (
-            supabase
-            .rpc(
-                function_name,
-                rpc_params,
-            )
-            .execute()
+        response = create_buy_now_order_rpc(
+            customer_id, payload.model_dump()
         )
 
         order = response.data
@@ -660,14 +495,7 @@ def create_buy_now_order(
         # The RPC returns order_id, so fetch the created order
         # before creating the admin notification.
         try:
-            order_response = (
-                supabase
-                .table("orders")
-                .select("*")
-                .eq("id", str(order["order_id"]))
-                .limit(1)
-                .execute()
-            )
+            order_response = get_created_order(str(order["order_id"]))
 
             created_order = (
                 order_response.data[0]
@@ -761,7 +589,7 @@ def create_buy_now_order(
         if "coupon" in lower_message:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=message,
+                detail="The selected coupon is invalid or unavailable.",
             )
 
         raise HTTPException(
@@ -780,183 +608,16 @@ def get_orders(
 ):
 
     try:
-        # 1. Get all orders belonging to this customer.
-        response = (
-            supabase
-            .table("orders")
-            .select("*")
-            .eq("customer_id", customer_id)
-            .order("created_at", desc=True)
-            .execute()
-        )
-
-        orders = response.data or []
-
-        if not orders:
-            return {
-                "status": "success",
-                "count": 0,
-                "data": [],
-            }
-
-        # 2. Fetch all items belonging to these orders.
-        order_ids = [
-            order["id"]
-            for order in orders
-        ]
-
-        items_response = (
-            supabase
-            .table("order_items")
-            .select("*")
-            .in_("order_id", order_ids)
-            .execute()
-        )
-
-        order_items = items_response.data or []
-
-        # 3. Collect product and variant IDs.
-        product_ids = list({
-            item["product_id"]
-            for item in order_items
-            if item.get("product_id")
-        })
-
-        variant_ids = list({
-            item["variant_id"]
-            for item in order_items
-            if item.get("variant_id")
-        })
-
-        # 4. Fetch product details.
-        products = []
-
-        if product_ids:
-            products_response = (
-                supabase
-                .table("products")
-                .select("*")
-                .in_("id", product_ids)
-                .execute()
-            )
-
-            products = products_response.data or []
-
-        # 5. Fetch variant details.
-        variants = []
-
-        if variant_ids:
-            variants_response = (
-                supabase
-                .table("product_variants")
-                .select("*")
-                .in_("id", variant_ids)
-                .execute()
-            )
-
-            variants = variants_response.data or []
-
-        # 6. Fetch product images.
-        product_images = []
-
-        if product_ids:
-            images_response = (
-                supabase
-                .table("product_images")
-                .select("*")
-                .in_("product_id", product_ids)
-                .execute()
-            )
-
-            product_images = images_response.data or []
-
-        images_by_product_id = {}
-
-        for image in product_images:
-            product_id = str(
-                image.get("product_id")
-            )
-
-            images_by_product_id.setdefault(
-                product_id,
-                []
-            ).append(image)
-
-        for product in products:
-            images = images_by_product_id.get(
-                str(product["id"]),
-                []
-            )
-
-            product["product_images"] = images
-
-            primary_image = next(
-                (
-                    image
-                    for image in images
-                    if image.get("is_primary")
-                ),
-                None,
-            )
-
-            if primary_image:
-                product["image_url"] = (
-                    primary_image.get("image_url")
-                    or primary_image.get("url")
-                )
-
-        # 7. Create lookup dictionaries.
-        products_by_id = {
-            product["id"]: product
-            for product in products
-        }
-
-        variants_by_id = {
-            variant["id"]: variant
-            for variant in variants
-        }
-
-        # 8. Attach products and variants to order items.
-        items_by_order = {}
-
-        for item in order_items:
-
-            item["product"] = products_by_id.get(
-                item.get("product_id")
-            )
-
-            item["variant"] = variants_by_id.get(
-                item.get("variant_id")
-            )
-
-            order_id = item["order_id"]
-
-            if order_id not in items_by_order:
-                items_by_order[order_id] = []
-
-            items_by_order[order_id].append(item)
-
-        # 9. Attach items to every order.
-        for order in orders:
-            order["items"] = items_by_order.get(
-                order["id"],
-                []
-            )
-
+        orders = get_order_list(customer_id)
         return {
             "status": "success",
             "count": len(orders),
             "data": orders,
         }
-
     except HTTPException:
         raise
-
     except Exception:
-        logger.exception(
-            "Failed to load customer orders"
-        )
-
+        logger.exception("Failed to load customer orders")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Unable to load orders.",
@@ -971,32 +632,7 @@ def execute_supabase_read(
     query,
     retries=3,
 ):
-
-    for attempt in range(retries):
-
-        try:
-            return query.execute()
-
-        except (
-            httpx.ReadError,
-            httpx.ConnectError,
-            httpx.TimeoutException,
-        ):
-
-            if attempt == retries - 1:
-                raise
-
-            delay = 0.5 * (2 ** attempt)
-
-            logger.warning(
-                "Supabase read failed; retrying in %s seconds "
-                "(attempt %s/%s)",
-                delay,
-                attempt + 1,
-                retries,
-            )
-
-            time.sleep(delay)
+    return run_supabase_read(query, retries)
 
 
 # ============================================================
@@ -1009,237 +645,19 @@ def get_buy_again_products(
 ):
 
     try:
-        orders_response = (
-            supabase
-            .table("orders")
-            .select("id, created_at")
-            .eq("customer_id", customer_id)
-            .eq("status", "delivered")
-            .order("created_at", desc=True)
-            .execute()
-        )
-
-        orders = orders_response.data or []
-
-        if not orders:
-            return {
-                "status": "success",
-                "count": 0,
-                "data": [],
-            }
-
-        order_ids = [
-            order["id"]
-            for order in orders
-        ]
-
-        items_response = (
-            supabase
-            .table("order_items")
-            .select(
-                "id, order_id, product_id, variant_id, "
-                "product_name, variant_name, quantity, "
-                "unit_price, total_price, created_at"
-            )
-            .in_("order_id", order_ids)
-            .execute()
-        )
-
-        order_items = items_response.data or []
-
-        if not order_items:
-            return {
-                "status": "success",
-                "count": 0,
-                "data": [],
-            }
-
-        product_ids = list({
-            item["product_id"]
-            for item in order_items
-            if item.get("product_id")
-        })
-
-        variant_ids = list({
-            item["variant_id"]
-            for item in order_items
-            if item.get("variant_id")
-        })
-
-        products = []
-
-        if product_ids:
-            products_response = (
-                supabase
-                .table("products")
-                .select("*")
-                .in_("id", product_ids)
-                .execute()
-            )
-
-            products = products_response.data or []
-
-        variants = []
-
-        if variant_ids:
-            variants_response = (
-                supabase
-                .table("product_variants")
-                .select("*")
-                .in_("id", variant_ids)
-                .execute()
-            )
-
-            variants = variants_response.data or []
-
-        product_images = []
-
-        if product_ids:
-            images_response = (
-                supabase
-                .table("product_images")
-                .select("*")
-                .in_("product_id", product_ids)
-                .execute()
-            )
-
-            product_images = images_response.data or []
-
-        images_by_product_id = {}
-
-        for image in product_images:
-            product_id = str(
-                image.get("product_id")
-            )
-
-            images_by_product_id.setdefault(
-                product_id,
-                []
-            ).append(image)
-
-        for product in products:
-
-            product["product_images"] = (
-                images_by_product_id.get(
-                    str(product["id"]),
-                    [],
-                )
-            )
-
-            primary_image = next(
-                (
-                    image
-                    for image in product["product_images"]
-                    if image.get("is_primary")
-                ),
-                None,
-            )
-
-            if primary_image:
-                product["image_url"] = (
-                    primary_image.get("image_url")
-                    or primary_image.get("url")
-                )
-
-            elif product["product_images"]:
-
-                first_image = (
-                    product["product_images"][0]
-                )
-
-                product["image_url"] = (
-                    first_image.get("image_url")
-                    or first_image.get("url")
-                )
-
-        products_by_id = {
-            str(product["id"]): product
-            for product in products
-        }
-
-        variants_by_id = {
-            str(variant["id"]): variant
-            for variant in variants
-        }
-
-        buy_again = {}
-
-        for item in order_items:
-
-            product_id = item.get("product_id")
-
-            if not product_id:
-                continue
-
-            product = products_by_id.get(
-                str(product_id)
-            )
-
-            if not product:
-                continue
-
-            variant = variants_by_id.get(
-                str(item.get("variant_id"))
-            )
-
-            key = (
-                f"{product_id}:"
-                f"{item.get('variant_id') or 'default'}"
-            )
-
-            if key not in buy_again:
-
-                buy_again[key] = {
-                    "product": product,
-                    "variant": variant,
-                    "last_purchased_at": item.get(
-                        "created_at"
-                    ),
-                    "last_order_id": item.get(
-                        "order_id"
-                    ),
-                    "total_quantity_purchased": 0,
-                    "purchase_count": 0,
-                    "last_purchase_price": item.get(
-                        "unit_price"
-                    ),
-                }
-
-            buy_again[key][
-                "total_quantity_purchased"
-            ] += item.get("quantity") or 0
-
-            buy_again[key][
-                "purchase_count"
-            ] += 1
-
-        results = sorted(
-            buy_again.values(),
-            key=lambda item:
-                item.get("last_purchased_at") or "",
-            reverse=True,
-        )
-
+        products = get_buy_again(customer_id)
         return {
             "status": "success",
-            "count": len(results),
-            "data": results,
+            "count": len(products),
+            "data": products,
         }
-
     except HTTPException:
         raise
-
     except Exception:
-        logger.exception(
-            "Failed to load Buy Again products"
-        )
-
+        logger.exception("Failed to load Buy Again products")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=(
-                "Unable to load previously purchased "
-                "products."
-            ),
+            detail="Unable to load previously purchased products.",
         )
 
 
@@ -1254,73 +672,30 @@ def download_invoice(
 ):
 
     try:
-
-        response = execute_supabase_read(
-            supabase
-            .table("orders")
-            .select(
-                """
-                id,
-                order_number,
-                customer_id,
-                status,
-                payment_method,
-                payment_status,
-                currency,
-                subtotal,
-                shipping,
-                discount,
-                coupon_code,
-                tax,
-                total_amount,
-                created_at
-                """
-            )
-            .eq("id", str(order_id))
-            .eq("customer_id", customer_id)
-            .limit(1)
-        )
-
-        orders = response.data or []
-
-        if not orders:
+        order, order_items = get_invoice_data(str(order_id), customer_id)
+        if not order:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Order not found.",
             )
-
-        order = orders[0]
-
-        if str(
-            order.get("payment_status", "")
-        ).lower() != "paid":
-
+        if str(order.get("payment_status", "")).lower() != "paid":
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=(
-                    "Invoice is available only for "
-                    "successfully paid orders."
-                ),
+                detail="Invoice is available only for successfully paid orders.",
             )
-
-        items_response = execute_supabase_read(
-            supabase
-            .table("order_items")
-            .select(
-                """
-                id,
-                product_name,
-                variant_name,
-                quantity,
-                unit_price,
-                total_price
-                """
-            )
-            .eq("order_id", str(order_id))
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception(
+            "Failed to generate customer invoice: order_id=%s customer_id=%s",
+            order_id, customer_id,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to generate invoice. Please try again.",
         )
 
-        order_items = items_response.data or []
-
+    try:
         pdf_buffer = BytesIO()
 
         pdf = canvas.Canvas(
@@ -1747,197 +1122,26 @@ def get_order(
 ):
 
     try:
-
-        logger.info(
-            "GET ORDER: Fetching order %s",
-            order_id,
-        )
-
-        response = execute_supabase_read(
-            supabase
-            .table("orders")
-            .select(
-                """
-                id,
-                order_number,
-                customer_id,
-                shipping_address_id,
-                shipping_address,
-                billing_address,
-                status,
-                payment_method,
-                payment_status,
-                currency,
-                subtotal,
-                shipping,
-                discount,
-                coupon_code,
-                tax,
-                total_amount,
-                customer_notes,
-                created_at,
-                updated_at
-                """
-            )
-            .eq("id", str(order_id))
-            .eq("customer_id", customer_id)
-            .limit(1)
-        )
-
-        orders = response.data or []
-
-        if not orders:
+        order = get_order_detail(str(order_id), customer_id)
+        if order is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Order not found.",
             )
-
-        order = orders[0]
-
-        items_response = execute_supabase_read(
-            supabase
-            .table("order_items")
-            .select("*")
-            .eq("order_id", str(order_id))
-        )
-
-        order_items = items_response.data or []
-
-        product_ids = list({
-            item["product_id"]
-            for item in order_items
-            if item.get("product_id")
-        })
-
-        variant_ids = list({
-            item["variant_id"]
-            for item in order_items
-            if item.get("variant_id")
-        })
-
-        products = []
-
-        if product_ids:
-            products_response = execute_supabase_read(
-                supabase
-                .table("products")
-                .select(
-                    "*, product_images(*)"
-                )
-                .in_("id", product_ids)
-            )
-
-            products = (
-                products_response.data or []
-            )
-
-        variants = []
-
-        if variant_ids:
-            variants_response = (
-                execute_supabase_read(
-                    supabase
-                    .table("product_variants")
-                    .select("*")
-                    .in_("id", variant_ids)
-                )
-            )
-
-            variants = (
-                variants_response.data or []
-            )
-
-        products_by_id = {
-            str(product["id"]): product
-            for product in products
-        }
-
-        variants_by_id = {
-            str(variant["id"]): variant
-            for variant in variants
-        }
-
-        for item in order_items:
-
-            product = products_by_id.get(
-                str(item.get("product_id"))
-            )
-
-            if product:
-
-                product_images = (
-                    product.get(
-                        "product_images"
-                    ) or []
-                )
-
-                primary_image = next(
-                    (
-                        image
-                        for image in product_images
-                        if image.get("is_primary")
-                        is True
-                    ),
-                    None,
-                )
-
-                selected_image = (
-                    primary_image
-                    or (
-                        product_images[0]
-                        if product_images
-                        else None
-                    )
-                )
-
-                image_url = (
-                    selected_image.get("image_url")
-                    if selected_image
-                    else None
-                )
-
-                product["image_url"] = image_url
-                item["image_url"] = image_url
-
-            else:
-                item["image_url"] = None
-
-            item["product"] = product
-
-            item["variant"] = (
-                variants_by_id.get(
-                    str(item.get("variant_id"))
-                )
-            )
-
-        order["items"] = order_items
-
-        logger.info(
-            "GET ORDER: Completed successfully"
-        )
-
         return {
             "status": "success",
             "data": order,
         }
-
     except HTTPException:
         raise
-
     except Exception:
         logger.exception(
-            "GET ORDER FAILED: "
-            "order_id=%s customer_id=%s",
-            order_id,
-            customer_id,
+            "GET ORDER FAILED: order_id=%s customer_id=%s",
+            order_id, customer_id,
         )
-
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=(
-                "Failed to load order details. "
-                "Please try again."
-            ),
+            detail="Failed to load order details. Please try again.",
         )
 
 
@@ -1948,75 +1152,4 @@ def get_order(
 def create_admin_order_notification(
     order: dict,
 ):
-
-    try:
-
-        admins_response = (
-            supabase
-            .table("profiles")
-            .select("id")
-            .eq("role", "admin")
-            .eq("is_active", True)
-            .execute()
-        )
-
-        admins = (
-            admins_response.data or []
-        )
-
-        if not admins:
-
-            logger.warning(
-                "No active admin accounts found "
-                "for order notification."
-            )
-
-            return
-
-        order_id = order.get("id")
-
-        order_number = (
-            order.get("order_number")
-            or str(order_id)
-        )
-
-        notifications = []
-
-        for admin in admins:
-
-            notifications.append({
-                "recipient_id": admin["id"],
-                "recipient_role": "admin",
-                "title": "New Order Received",
-                "message": (
-                    f"New order "
-                    f"{order_number} has been placed."
-                ),
-                "notification_type": "new_order",
-                "reference_type": "order",
-                "reference_id": order_id,
-                "is_read": False,
-            })
-
-        if notifications:
-
-            supabase.table(
-                "notifications"
-            ).insert(
-                notifications
-            ).execute()
-
-            logger.info(
-                "Admin order notification created "
-                "for order %s",
-                order_number,
-            )
-
-    except Exception:
-
-        # Notification failure must never
-        # interrupt order creation.
-        logger.exception(
-            "Failed to create admin notification "
-            "for new order."
-        )
+    return notify_admin_order(order)

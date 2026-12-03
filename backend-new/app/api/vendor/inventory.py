@@ -109,4 +109,5 @@ def vendor_update_inventory(
         vendor_id=vendor_context["vendor_id"],
         variant_id=variant_id,
         payload=payload.model_dump(),
+        vendor_context=vendor_context,
     )

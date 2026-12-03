@@ -5,6 +5,7 @@ from decimal import Decimal, InvalidOperation
 from fastapi import HTTPException
 
 from app.core.supabase import supabase_admin
+from app.services.activity_service import record_order_status
 
 
 # ============================================================
@@ -368,6 +369,7 @@ def update_vendor_order_item_status(
     vendor_id: str,
     order_item_id: str,
     new_status: str,
+    vendor_context: dict,
 ) -> dict:
     """
     Orders endpoint can only:
@@ -514,20 +516,60 @@ def update_vendor_order_item_status(
         order_item_id,
     )
 
+    previous_item_status = result.get(
+        "previous_item_status",
+        current_status,
+    )
+    updated_item_status = result.get(
+        "item_status",
+        requested_status,
+    )
+    if result.get("item_changed"):
+        profile = vendor_context.get("profile") or {}
+        vendor = vendor_context.get("vendor") or {}
+        user = vendor_context.get("user")
+        role = str(
+            (vendor_context.get("membership") or {}).get("member_role")
+            or "staff"
+        )
+        record_order_status(
+            order_id=str(result.get("order_id") or order_id),
+            status=str(updated_item_status),
+            changed_by=str(vendor_context["user_id"]),
+            previous_status=str(previous_item_status),
+            actor_type=(
+                "vendor" if role.lower() == "owner" else "vendor_staff"
+            ),
+            actor_role=role,
+            vendor_id=str(vendor_id),
+            order_item_id=str(order_item_id),
+            notes=f"Order item status changed to {updated_item_status}.",
+            notify_admins=True,
+            actor_name=str(
+                profile.get("full_name")
+                or getattr(user, "email", "")
+                or "Unknown user"
+            ),
+            vendor_name=str(
+                vendor.get("business_name")
+                or vendor.get("legal_name")
+                or "Unknown business"
+            ),
+            entity_name=str(
+                updated_item.get("product_name")
+                or updated_item.get("name")
+                or "Order item"
+            ),
+        )
+
     return {
         "message": (
             "Order item status updated successfully."
             if result.get("item_changed")
             else "Order status synchronized successfully."
         ),
-        "previous_status": result.get(
-            "previous_item_status",
-            current_status,
-        ),
-        "new_status": result.get(
-            "item_status",
-            requested_status,
-        ),
+        "previous_status": previous_item_status,
+        "new_status": updated_item_status,
         "order_item": updated_item,
         "order_id": result.get(
             "order_id",

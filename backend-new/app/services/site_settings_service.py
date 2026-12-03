@@ -1,7 +1,11 @@
+import logging
+
 from fastapi import HTTPException, status
 
 from app.core.supabase import supabase_admin
 
+
+logger = logging.getLogger(__name__)
 
 PUBLIC_SETTING_KEYS = {
     "branding",
@@ -37,10 +41,7 @@ def get_public_site_settings():
         return settings
 
     except Exception as exc:
-        print(
-            "Failed to load public site settings:",
-            exc
-        )
+        logger.exception("Failed to load public site settings")
 
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -99,10 +100,7 @@ def get_branding_settings():
         }
 
     except Exception as exc:
-        print(
-            "Failed to load branding:",
-            exc
-        )
+        logger.exception("Failed to load branding")
 
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

@@ -25,6 +25,7 @@ class Settings(BaseSettings):
 
     frontend_url: str = "http://localhost:5173"
     mobile_reset_url: str = "aumveda://reset-password"
+    vendor_invite_redirect_url: str = ""
 
     cors_origins: str = ""
 

@@ -1,7 +1,13 @@
 
+import logging
+
 from fastapi import HTTPException, status
 
 from app.core.supabase import supabase_admin
+from app.services.activity_service import record_vendor_activity
+
+
+logger = logging.getLogger(__name__)
 
 
 # ============================================================
@@ -85,10 +91,11 @@ def _get_owned_variant(
         raise
 
     except Exception as exc:
+        logger.exception("Unable to load inventory item")
         raise HTTPException(
             status_code=500,
-            detail=f"Unable to load inventory item: {exc}",
-        )
+            detail="Unable to load inventory item.",
+        ) from exc
 
 
 def _build_inventory_item(
@@ -198,10 +205,11 @@ def list_vendor_inventory(
         raise
 
     except Exception as exc:
+        logger.exception("Unable to load inventory")
         raise HTTPException(
             status_code=500,
-            detail=f"Unable to load inventory: {exc}",
-        )
+            detail="Unable to load inventory.",
+        ) from exc
 
 
 # ============================================================
@@ -279,10 +287,11 @@ def get_inventory_history(
         return response.data or []
 
     except Exception as exc:
+        logger.exception("Unable to load inventory history")
         raise HTTPException(
             status_code=500,
-            detail=f"Unable to load inventory history: {exc}",
-        )
+            detail="Unable to load inventory history.",
+        ) from exc
 
 
 # ============================================================
@@ -293,6 +302,7 @@ def update_inventory_item(
     vendor_id: str,
     variant_id: str,
     payload: dict,
+    vendor_context: dict,
 ) -> dict:
 
     variant, product = _get_owned_variant(
@@ -418,16 +428,37 @@ def update_inventory_item(
         raise
 
     except Exception as exc:
+        logger.exception("Unable to update inventory")
         raise HTTPException(
             status_code=500,
-            detail=f"Unable to update inventory: {exc}",
-        )
+            detail="Unable to update inventory.",
+        ) from exc
 
     final_stock = int(
         updated_variant.get("stock_quantity") or 0
     )
 
     final_threshold = _threshold(updated_variant)
+
+    if (
+        current_stock != final_stock
+        or _threshold(variant) != final_threshold
+    ):
+        record_vendor_activity(
+            vendor_context,
+            activity_type="inventory_stock_updated",
+            entity_type="product",
+            entity_id=str(product["id"]),
+            old_value={
+                "stock_quantity": current_stock,
+                "low_stock_threshold": _threshold(variant),
+            },
+            new_value={
+                "stock_quantity": final_stock,
+                "low_stock_threshold": final_threshold,
+            },
+            metadata={"entity_name": product.get("name") or "Product"},
+        )
 
     # --------------------------------------------------------
     # INVENTORY TRANSACTION HISTORY

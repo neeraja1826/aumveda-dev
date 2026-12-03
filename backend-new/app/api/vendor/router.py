@@ -23,6 +23,7 @@ from fastapi import APIRouter
 
 from app.api.vendor import (
     auth,
+    activity,
     branding,
     custom_roles,
     dashboard,
@@ -55,6 +56,10 @@ vendor_router = APIRouter(
 
 vendor_router.include_router(
     auth.router
+)
+
+vendor_router.include_router(
+    activity.router
 )
 
 

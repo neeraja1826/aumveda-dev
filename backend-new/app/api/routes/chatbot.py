@@ -2,7 +2,12 @@ import logging
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.core.supabase import supabase_admin
+from app.services.customer.chatbot_service import (
+    get_categories,
+    get_faq,
+    get_faqs,
+    search_faqs as find_faqs,
+)
 
 router = APIRouter(
     prefix="/chatbot",
@@ -19,27 +24,12 @@ logger = logging.getLogger(__name__)
 @router.get("/categories")
 async def chatbot_categories():
     try:
-        response = (
-            supabase_admin
-            .table("faq_categories")
-            .select(
-                """
-                id,
-                name,
-                slug,
-                description,
-                sort_order
-                """
-            )
-            .eq("is_active", True)
-            .order("sort_order")
-            .execute()
-        )
+        data = get_categories()
 
         return {
             "status": "success",
-            "count": len(response.data or []),
-            "data": response.data or [],
+            "count": len(data),
+            "data": data,
         }
 
     except Exception:
@@ -60,37 +50,12 @@ async def chatbot_faqs(
     category_id: str | None = Query(default=None),
 ):
     try:
-        query = (
-            supabase_admin
-            .table("faqs")
-            .select(
-                """
-                id,
-                category_id,
-                question,
-                answer,
-                keywords,
-                priority,
-                sort_order
-                """
-            )
-            .eq("is_active", True)
-        )
-
-        if category_id:
-            query = query.eq("category_id", category_id)
-
-        response = (
-            query
-            .order("priority", desc=True)
-            .order("sort_order")
-            .execute()
-        )
+        data = get_faqs(category_id)
 
         return {
             "status": "success",
-            "count": len(response.data or []),
-            "data": response.data or [],
+            "count": len(data),
+            "data": data,
         }
 
     except Exception:
@@ -111,69 +76,13 @@ async def search_faqs(
     q: str = Query(..., min_length=1),
 ):
     try:
-        search_text = q.strip().lower()
-
-        response = (
-            supabase_admin
-            .table("faqs")
-            .select(
-                """
-                id,
-                category_id,
-                question,
-                answer,
-                keywords,
-                priority,
-                sort_order
-                """
-            )
-            .eq("is_active", True)
-            .order("priority", desc=True)
-            .order("sort_order")
-            .execute()
-        )
-
-        faqs = response.data or []
-
-        matches = []
-
-        for faq in faqs:
-            question = (faq.get("question") or "").lower()
-            keywords = faq.get("keywords") or []
-
-            if isinstance(keywords, str):
-                keywords = [
-                    keyword.strip().lower()
-                    for keyword in keywords.split(",")
-                ]
-            else:
-                keywords = [
-                    str(keyword).lower()
-                    for keyword in keywords
-                ]
-
-            # Direct question match
-            if search_text in question:
-                matches.append(faq)
-                continue
-
-            # Keyword match
-            if any(search_text in keyword for keyword in keywords):
-                matches.append(faq)
-                continue
-
-            # Word-level matching
-            search_words = set(search_text.split())
-            question_words = set(question.split())
-
-            if search_words.intersection(question_words):
-                matches.append(faq)
+        matches = find_faqs(q)
 
         return {
             "status": "success",
             "query": q,
             "count": len(matches),
-            "data": matches[:10],
+            "data": matches,
         }
 
     except Exception:
@@ -192,28 +101,7 @@ async def search_faqs(
 @router.get("/faqs/{faq_id}")
 async def chatbot_faq(faq_id: str):
     try:
-        response = (
-            supabase_admin
-            .table("faqs")
-            .select(
-                """
-                id,
-                category_id,
-                question,
-                answer,
-                keywords,
-                priority,
-                sort_order
-                """
-            )
-            .eq("id", faq_id)
-            .eq("is_active", True)
-            .limit(1)
-            .execute()
-        )
-
-        data = response.data or []
-
+        data = get_faq(faq_id)
         if not data:
             raise HTTPException(
                 status_code=404,
@@ -222,7 +110,7 @@ async def chatbot_faq(faq_id: str):
 
         return {
             "status": "success",
-            "data": data[0],
+            "data": data,
         }
 
     except HTTPException:

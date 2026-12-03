@@ -1,9 +1,15 @@
 import logging
-from app.core.config import settings
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, EmailStr, Field
-from app.core.supabase import supabase_admin, supabase_auth
 from app.core.security import get_current_user
+from app.services.customer.auth_service import (
+    get_profile as load_profile,
+    login,
+    refresh,
+    register,
+    request_password_reset,
+    reset_password as update_password,
+)
 
 router = APIRouter(
         prefix="/auth",
@@ -54,37 +60,13 @@ async def register_user(payload: RegisterRequest):
                     detail="Password must contain at least 6 characters.",
                 )
 
-            response = supabase_auth.auth.sign_up(
-                {
-                    "email": payload.email,
-                    "password": payload.password,
-                    "options": {
-                        "data": {
-                            "full_name": full_name,
-                        },
-                    },
-                }
-            )
+            response = register(payload.email, payload.password, full_name)
 
             if not response.user:
                 raise HTTPException(
                     status_code=400,
                     detail="Unable to create account.",
                 )
-
-            (
-                supabase_admin.table("profiles")
-                .upsert(
-                    {
-                        "id": str(response.user.id),
-                        "email": str(payload.email).lower().strip(),
-                        "full_name": full_name,
-                        "role": "customer",
-                    },
-                    on_conflict="id",
-                )
-                .execute()
-            )
 
             return {
                 "status": "success",
@@ -120,14 +102,7 @@ async def register_user(payload: RegisterRequest):
 async def login_user(payload: LoginRequest):
 
         try:
-            response = (
-                supabase_auth.auth.sign_in_with_password(
-                    {
-                        "email": payload.email,
-                        "password": payload.password,
-                    }
-                )
-            )
+            response = login(payload.email, payload.password)
 
             if not response.user:
                 raise HTTPException(
@@ -163,9 +138,7 @@ async def login_user(payload: LoginRequest):
 @router.post("/refresh")
 async def refresh_auth_session(payload: RefreshSessionRequest):
         try:
-            response = supabase_auth.auth.refresh_session(
-                {"refresh_token": payload.refresh_token}
-            )
+            response = refresh(payload.refresh_token)
             session = getattr(response, "session", None)
             if not session:
                 raise HTTPException(
@@ -194,16 +167,7 @@ async def refresh_auth_session(payload: RefreshSessionRequest):
 @router.get("/profile")
 async def get_profile(user=Depends(get_current_user)):
     try:
-        response = (
-            supabase_admin.table("profiles")
-            .select("*")
-            .eq("id", user.id)
-            .limit(1)
-            .execute()
-        )
-
-        profile_rows = response.data or []
-        profile = profile_rows[0] if profile_rows else {}
+        profile = load_profile(user.id)
 
         return {
             "status": "success",
@@ -225,12 +189,7 @@ async def get_profile(user=Depends(get_current_user)):
 @router.post("/forgot-password")
 async def forgot_password(payload: ForgotPasswordRequest):
     try:
-        supabase_auth.auth.reset_password_for_email(
-            payload.email,
-            {
-                "redirect_to": settings.mobile_reset_url,
-            }
-        )
+        request_password_reset(payload.email)
 
         return {
             "status": "success",
@@ -252,19 +211,13 @@ async def reset_password(payload: ResetPasswordRequest):
         )
 
     try:
-        auth_response = supabase_auth.auth.get_user(payload.access_token)
-        user = auth_response.user if auth_response else None
+        user = update_password(payload.access_token, payload.password)
 
         if not user:
             raise HTTPException(
                 status_code=401,
                 detail="Invalid or expired password reset link.",
             )
-
-        supabase_admin.auth.admin.update_user_by_id(
-            user.id,
-            {"password": payload.password},
-        )
 
         return {
             "status": "success",

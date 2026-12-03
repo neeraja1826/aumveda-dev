@@ -82,6 +82,7 @@ def vendor_create_product(
     return create_vendor_product(
         vendor_id=vendor_context["vendor_id"],
         payload=payload.model_dump(mode="json"),
+        vendor_context=vendor_context,
     )
 
 
@@ -107,6 +108,7 @@ def vendor_submit_product_for_approval(
     return submit_vendor_product_for_approval(
         vendor_id=vendor_context["vendor_id"],
         product_id=product_id,
+        vendor_context=vendor_context,
     )
 
 
@@ -155,6 +157,7 @@ def vendor_edit_product(
             mode="json",
             exclude_unset=True,
         ),
+        vendor_context=vendor_context,
     )
 
 
@@ -173,6 +176,7 @@ def vendor_delete_product(
     return archive_vendor_product(
         vendor_id=vendor_context["vendor_id"],
         product_id=product_id,
+        vendor_context=vendor_context,
     )
 
 
@@ -309,22 +313,18 @@ def vendor_create_variant(
         vendor_id=vendor_context["vendor_id"],
         product_id=product_id,
         payload=payload.model_dump(mode="json"),
+        vendor_context=vendor_context,
     )
 
 
 # ============================================================
 # PRODUCT VARIANTS — UPDATE
 #
-# TEMPORARY STRICT RULE:
+# MIXED-PERMISSION REQUIREMENT:
 # Requires BOTH products.update AND inventory.update.
 #
 # This route can update product content and also
 # stock-related fields for active variants.
-#
-# Until the mixed operations are separated and
-# the request schema is audited, requiring both
-# prevents product-only staff from bypassing
-# inventory permissions.
 # ============================================================
 
 @router.patch("/variants/{variant_id}")
@@ -345,6 +345,7 @@ def vendor_edit_variant(
             mode="json",
             exclude_unset=True,
         ),
+        vendor_context=vendor_context,
     )
 
 
@@ -363,6 +364,7 @@ def vendor_delete_variant(
     return delete_product_variant(
         vendor_id=vendor_context["vendor_id"],
         variant_id=variant_id,
+        vendor_context=vendor_context,
     )
 
 
@@ -400,7 +402,7 @@ def _revision_rpc(function_name, params):
         if exc.code == "P0001":
             raise HTTPException(
                 status_code=400,
-                detail=exc.message,
+                detail="Unable to process product revision.",
             ) from exc
 
         if exc.code == "23505":
@@ -1329,7 +1331,7 @@ def vendor_request_product_deletion(
         if exc.code == "P0001":
             raise HTTPException(
                 status_code=400,
-                detail=exc.message,
+                detail="Unable to submit product deletion request.",
             ) from exc
 
         raise HTTPException(

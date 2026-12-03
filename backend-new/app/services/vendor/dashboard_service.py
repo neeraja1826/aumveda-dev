@@ -1,7 +1,12 @@
 
+import logging
+
 from fastapi import HTTPException, status
 
 from app.core.supabase import supabase_admin
+
+
+logger = logging.getLogger(__name__)
 
 
 def get_vendor_dashboard(vendor_id: str) -> dict:
@@ -159,7 +164,8 @@ def get_vendor_dashboard(vendor_id: str) -> dict:
         raise
 
     except Exception as exc:
+        logger.exception("Unable to load vendor dashboard")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Unable to load vendor dashboard: {str(exc)}",
+            detail="Unable to load vendor dashboard.",
         ) from exc
