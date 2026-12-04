@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { apiRequest } from '../../src/services/api';
+import { getCategoryImagePastel } from '../../src/components/home/CategoryCard';
 import { colors } from '../../src/theme/colors';
 
 
@@ -31,17 +32,11 @@ export default function CategoriesPage() {
   // LOAD CATEGORIES
   // ============================================================
 
-  useEffect(() => {
-    loadCategories();
-  }, []);
-
-
   const loadCategories = async (isRefresh = false) => {
 
     try {
 
       if (isRefresh) setRefreshing(true);
-      else setLoading(true);
 
       const response =
         await apiRequest('/home/categories');
@@ -72,6 +67,31 @@ export default function CategoriesPage() {
     }
 
   };
+
+  useEffect(() => {
+    let active = true;
+
+    async function fetchInitial() {
+      try {
+        const response = await apiRequest('/home/categories');
+        if (!active) return;
+        const data = response?.data ?? [];
+        setCategories(Array.isArray(data) ? data : []);
+      } catch (error) {
+        if (!active) return;
+        console.log('Categories page error:', error);
+        setCategories([]);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    fetchInitial();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
 
   // ============================================================
@@ -238,13 +258,15 @@ export default function CategoriesPage() {
   // CATEGORY CARD
   // ============================================================
 
-  const renderCategory = ({ item }) => {
+  const renderCategory = ({ item, index }) => {
 
     const imageUrl =
       getCategoryImage(item);
 
     const categoryName =
       getCategoryName(item);
+
+    const pastel = getCategoryImagePastel(index, categoryName);
 
 
     return (
@@ -257,7 +279,12 @@ export default function CategoriesPage() {
 
         {/* IMAGE */}
 
-        <View style={styles.imageContainer}>
+        <View
+          style={[
+            styles.imageContainer,
+            { backgroundColor: pastel.bg },
+          ]}
+        >
 
           {imageUrl ? (
 
@@ -271,12 +298,17 @@ export default function CategoriesPage() {
 
           ) : (
 
-            <View style={styles.imagePlaceholder}>
+            <View
+              style={[
+                styles.imagePlaceholder,
+                { backgroundColor: pastel.bg },
+              ]}
+            >
 
               <Ionicons
                 name="leaf-outline"
                 size={38}
-                color="#174B35"
+                color={pastel.icon}
               />
 
             </View>
@@ -531,6 +563,8 @@ const styles = StyleSheet.create({
 
     height: 165,
 
+    padding: 6,
+
     backgroundColor: '#ECF0DE',
 
     alignItems: 'center',
@@ -545,6 +579,8 @@ const styles = StyleSheet.create({
     width: '100%',
 
     height: '100%',
+
+    borderRadius: 14,
   },
 
 

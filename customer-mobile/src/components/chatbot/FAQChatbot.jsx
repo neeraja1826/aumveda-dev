@@ -1,4 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 
 import {
   ActivityIndicator,
@@ -24,7 +30,7 @@ import {
 
 import { colors } from '../../theme/colors';
 
-const FAQChatbot = () => {
+const FAQChatbot = forwardRef(function FAQChatbot(_props, ref) {
   const [isOpen, setIsOpen] = useState(false);
 
   const [categories, setCategories] = useState([]);
@@ -188,6 +194,10 @@ const FAQChatbot = () => {
     Keyboard.dismiss();
     setIsOpen(true);
   };
+
+  useImperativeHandle(ref, () => ({
+    open: openChatbot,
+  }));
 
   const closeChatbot = () => {
     Keyboard.dismiss();
@@ -718,7 +728,7 @@ const FAQChatbot = () => {
       </Modal>
     </>
   );
-};
+});
 
 export default FAQChatbot;
 

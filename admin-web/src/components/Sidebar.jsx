@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   Boxes,
   House,
@@ -15,6 +16,10 @@ import {
 } from 'lucide-react';
 
 import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  getSiteSettings,
+  SITE_BRANDING_UPDATED_EVENT,
+} from '../services/adminService.js';
 
 const ADMIN_PAGES = {
   DASHBOARD: 'Dashboard',
@@ -54,6 +59,47 @@ export default function Sidebar({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const [branding, setBranding] = useState(null);
+  const [logoFailed, setLogoFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    const updateBranding = (value) => {
+      if (value && typeof value === 'object') {
+        setBranding(value);
+        setLogoFailed(false);
+      }
+    };
+
+    const handleBrandingUpdated = (event) => {
+      updateBranding(event.detail);
+    };
+
+    getSiteSettings()
+      .then((result) => {
+        const setting = result?.items?.find(
+          (item) => item.setting_key === 'branding'
+        );
+        if (active) updateBranding(setting?.setting_value);
+      })
+      .catch((error) => {
+        console.error('Unable to load Admin sidebar branding:', error);
+      });
+
+    window.addEventListener(
+      SITE_BRANDING_UPDATED_EVENT,
+      handleBrandingUpdated
+    );
+
+    return () => {
+      active = false;
+      window.removeEventListener(
+        SITE_BRANDING_UPDATED_EVENT,
+        handleBrandingUpdated
+      );
+    };
+  }, []);
 
   const getActivePage = () => {
     const currentPath = location.pathname;
@@ -87,6 +133,9 @@ export default function Sidebar({
   };
 
   const activePage = getActivePage();
+  const logoUrl = branding?.logo_url
+    ? `${branding.logo_url}${branding.logo_url.includes('?') ? '&' : '?'}v=${branding.branding_version || 1}`
+    : '';
 
   const handleNavigate = (path) => {
     navigate(path);
@@ -102,7 +151,12 @@ export default function Sidebar({
         aria-label="Go to dashboard"
       >
         <span className="sidebar-brand-logo-wrap">
-          <img className="sidebar-brand-logo" src="/aumveda-logo.png" alt="" />
+          <img
+            className="sidebar-brand-logo"
+            src={logoUrl && !logoFailed ? logoUrl : '/aumveda-logo.png'}
+            alt=""
+            onError={() => setLogoFailed(true)}
+          />
         </span>
       </button>
 

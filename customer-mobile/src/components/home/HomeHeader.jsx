@@ -340,6 +340,7 @@ export default function HomeHeader({
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [detectingLocation, setDetectingLocation] = useState(false);
   const [logoUrl, setLogoUrl] = useState(null);
+  const [logoVersion, setLogoVersion] = useState(1);
 
   useEffect(() => {
     let isMounted = true;
@@ -354,6 +355,7 @@ export default function HomeHeader({
 
         if (isMounted && databaseLogoUrl) {
           setLogoUrl(databaseLogoUrl);
+          setLogoVersion(branding.branding_version || 1);
         }
       } catch (error) {
         console.error('Failed to load customer app branding:', error);
@@ -366,6 +368,9 @@ export default function HomeHeader({
       isMounted = false;
     };
   }, []);
+  const versionedLogoUrl = logoUrl
+    ? `${logoUrl}${logoUrl.includes('?') ? '&' : '?'}v=${logoVersion}`
+    : null;
 
   useFocusEffect(
     useCallback(() => {
@@ -722,8 +727,8 @@ export default function HomeHeader({
           >
             <Image
               source={
-                logoUrl
-                  ? { uri: logoUrl }
+                versionedLogoUrl
+                  ? { uri: versionedLogoUrl }
                   : require('../../../assets/aumveda-auth-logo.jpg')
               }
               style={styles.logoImage}

@@ -157,7 +157,7 @@ export default function ExploreAyurveda({
         end={{ x: 0.7, y: 1 }}
         style={styles.gradientSurface}
       >
-        {/* TOP-RIGHT BOTANICAL LEAF ACCENT (MATCHES REFERENCE MOCKUP) */}
+        {/* TOP-RIGHT BOTANICAL LEAF ACCENT */}
         <View style={styles.topRightLeaves} pointerEvents="none">
           <Ionicons
             name="leaf-outline"
@@ -174,9 +174,6 @@ export default function ExploreAyurveda({
             }}
           />
         </View>
-
-        {/* BOTTOM-RIGHT DEEP GREEN ORNAMENTAL WAVE WITH GOLD TRIM */}
-        <View style={styles.bottomRightSwoop} pointerEvents="none" />
 
         {/* SECTION HEADER */}
         <View style={styles.headerContainer}>
@@ -237,6 +234,7 @@ export default function ExploreAyurveda({
             <CategoryCard
               key={`${category.id ?? index}-${index}`}
               category={category}
+              index={count > 0 ? index % count : index}
             />
           ))}
         </ScrollView>
@@ -274,21 +272,6 @@ const styles = StyleSheet.create({
     top: -4,
     right: 16,
     flexDirection: 'row',
-    zIndex: 0,
-  },
-
-  /* BOTTOM-RIGHT DEEP GREEN ORNAMENTAL WAVE WITH GOLD TRIM */
-  bottomRightSwoop: {
-    position: 'absolute',
-    right: -45,
-    bottom: -60,
-    width: 250,
-    height: 96,
-    borderRadius: 70,
-    backgroundColor: '#113B29',
-    borderTopWidth: 2,
-    borderColor: '#C59128',
-    transform: [{ rotate: '-18deg' }],
     zIndex: 0,
   },
 

@@ -13,6 +13,8 @@ const resources = {
 
 export const ADMIN_NOTIFICATIONS_UPDATED_EVENT =
   'admin-notifications-updated';
+export const SITE_BRANDING_UPDATED_EVENT =
+  'site-branding-updated';
 
 function dispatchAdminNotificationsUpdated() {
   if (typeof window !== 'undefined') {
@@ -39,12 +41,12 @@ const editableSettingKeys = new Set([
   'inventory.low_stock_threshold',
 ]);
 
-export function updateSiteSetting(settingKey, changes) {
+export async function updateSiteSetting(settingKey, changes) {
   if (!editableSettingKeys.has(settingKey)) {
     throw new Error(`Unsupported site setting: ${settingKey}`);
   }
 
-  return apiRequest(
+  const result = await apiRequest(
     `/admin/settings/${encodeURIComponent(settingKey)}`,
     {
       method: 'PATCH',
@@ -53,6 +55,20 @@ export function updateSiteSetting(settingKey, changes) {
         : JSON.stringify(changes),
     }
   );
+
+  if (
+    settingKey === 'branding' &&
+    typeof window !== 'undefined'
+  ) {
+    window.dispatchEvent(
+      new CustomEvent(
+        SITE_BRANDING_UPDATED_EVENT,
+        { detail: result?.item?.setting_value }
+      )
+    );
+  }
+
+  return result;
 }
 
 export function getResource(resource, params = {}) {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Alert,
   Image,
@@ -19,6 +19,7 @@ import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useCart } from '../context/CartContext';
+import FAQChatbot from './chatbot/FAQChatbot';
 
 const HERO_IMAGE = require('../../assets/contact/contact-hero.jpg');
 
@@ -68,6 +69,7 @@ export default function Contact() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const { cartCount } = useCart();
+  const chatbotRef = useRef(null);
 
   const isCompact = width < 380;
 
@@ -421,6 +423,39 @@ export default function Contact() {
                 </View>
               </Pressable>
             </View>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.chatbotCard,
+                pressed && styles.cardPressed,
+              ]}
+              onPress={() => chatbotRef.current?.open()}
+              accessibilityRole="button"
+              accessibilityLabel="Open Chat Support assistant"
+            >
+              <View style={styles.supportIconPill}>
+                <Ionicons
+                  name="chatbubbles-outline"
+                  size={18}
+                  color="#194D2B"
+                />
+              </View>
+              <View style={styles.chatbotCopy}>
+                <View style={styles.chatbotTitleRow}>
+                  <Text style={styles.supportCardTitle}>Chat Support</Text>
+                  <View style={styles.chatbotBadge}>
+                    <Text style={styles.chatbotBadgeText}>Instant Help</Text>
+                  </View>
+                </View>
+                <Text style={styles.chatbotDesc}>
+                  Get quick answers on orders, delivery &amp; returns.
+                </Text>
+              </View>
+              <View style={styles.trackRow}>
+                <Text style={styles.supportCardLink}>Open Chat Support</Text>
+                <Ionicons name="arrow-forward" size={12} color="#194D2B" />
+              </View>
+            </Pressable>
           </View>
 
           {/* =====================================================
@@ -733,6 +768,8 @@ export default function Contact() {
           </Pressable>
         </Pressable>
       </Modal>
+
+      <FAQChatbot ref={chatbotRef} />
     </SafeAreaView>
   );
 }
@@ -986,6 +1023,48 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+  },
+
+  chatbotCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E0D3',
+    backgroundColor: '#FCFBF7',
+  },
+
+  chatbotCopy: {
+    flex: 1,
+  },
+
+  chatbotTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 2,
+  },
+
+  chatbotBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+    backgroundColor: '#E7EED9',
+  },
+
+  chatbotBadgeText: {
+    fontFamily: 'InterSemiBold',
+    fontSize: 9.5,
+    color: '#194D2B',
+  },
+
+  chatbotDesc: {
+    fontFamily: 'InterRegular',
+    fontSize: 10.5,
+    lineHeight: 14.5,
+    color: '#4E584D',
   },
 
   /* FORM CARD */

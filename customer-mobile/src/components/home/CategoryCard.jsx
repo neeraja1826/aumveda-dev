@@ -1,34 +1,62 @@
 import React, { useState } from 'react';
 import {
-  View,
-  Text,
   Image,
-  StyleSheet,
   Pressable,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 
-// Helper to match category themes with refined icons (Skin Care, Immunity, Women Care, Wellness, Hair Care)
-const getCategoryIcon = (name = '') => {
-  const lower = name.toLowerCase();
-  if (lower.includes('skin')) return 'leaf-outline';
-  if (lower.includes('immunity') || lower.includes('health')) return 'shield-checkmark-outline';
-  if (lower.includes('women')) return 'flower-outline';
-  if (lower.includes('hair')) return 'water-outline';
-  if (lower.includes('well') || lower.includes('tea')) return 'sparkles-outline';
-  if (lower.includes('person')) return 'heart-outline';
-  return 'leaf-outline';
-};
+export const CATEGORY_PASTEL_PALETTES = [
+  { bg: '#FCEEEF', tint: '#F2B8BE', border: '#EED0D3', icon: '#A13A58' }, // Blush Rose (Women Care)
+  { bg: '#EFF7E8', tint: '#BCE0A8', border: '#D0E2C4', icon: '#2B5B32' }, // Soft Sage (Wellness)
+  { bg: '#F4ECFA', tint: '#CFB4EB', border: '#DDD0EE', icon: '#5E3888' }, // Lavender (Personal Care)
+  { bg: '#FDF3E1', tint: '#F0CFA0', border: '#EDD6B4', icon: '#7E5119' }, // Warm Amber (Hair Care)
+  { bg: '#FCEEEB', tint: '#F2BEB5', border: '#EDD1CB', icon: '#944335' }, // Blush Peach (Skin Care)
+  { bg: '#EDF6E9', tint: '#B4DFAA', border: '#CCE1C5', icon: '#22592E' }, // Mint Sage (Immunity)
+  { bg: '#E4F4F6', tint: '#9BD5DE', border: '#B9DDE2', icon: '#145D63' }, // Aqua Mint
+  { bg: '#FEF5DA', tint: '#F0D589', border: '#ECD597', icon: '#7A520B' }, // Butter Cream
+  { bg: '#E9F0FC', tint: '#AECAF0', border: '#C1D4ED', icon: '#274D86' }, // Soft Sky
+  { bg: '#F3EFE4', tint: '#D6CCA8', border: '#D9CEB7', icon: '#554D27' }, // Warm Oat
+];
 
-const CategoryCard = ({ category }) => {
+export function getCategoryImagePastel(index = 0, name = '') {
+  const norm = String(name || '').toLowerCase();
+  if (norm.includes('women') || norm.includes('fem') || norm.includes('matern')) {
+    return CATEGORY_PASTEL_PALETTES[0];
+  }
+  if (norm.includes('well') || norm.includes('tea') || norm.includes('ayur')) {
+    return CATEGORY_PASTEL_PALETTES[1];
+  }
+  if (norm.includes('personal') || norm.includes('body') || norm.includes('bath')) {
+    return CATEGORY_PASTEL_PALETTES[2];
+  }
+  if (norm.includes('hair') || norm.includes('scalp')) {
+    return CATEGORY_PASTEL_PALETTES[3];
+  }
+  if (norm.includes('skin') || norm.includes('face') || norm.includes('glow')) {
+    return CATEGORY_PASTEL_PALETTES[4];
+  }
+  if (norm.includes('immunit') || norm.includes('health') || norm.includes('digest')) {
+    return CATEGORY_PASTEL_PALETTES[5];
+  }
+
+  const safeIndex = Math.abs(Number(index) || 0);
+  return CATEGORY_PASTEL_PALETTES[safeIndex % CATEGORY_PASTEL_PALETTES.length];
+}
+
+const CategoryCard = ({ category, index = 0 }) => {
   const router = useRouter();
   const [imageFailed, setImageFailed] = useState(false);
 
+  const categoryName = category?.name || category?.title || 'Category';
+  const pastel = getCategoryImagePastel(index, categoryName);
+  const hasImage = Boolean(category?.image_url) && !imageFailed;
+
   const handlePress = () => {
-    const categoryId =
-      category?.id ??
-      category?.category_id;
+    const categoryId = category?.id ?? category?.category_id;
 
     if (!categoryId) {
       return;
@@ -38,59 +66,60 @@ const CategoryCard = ({ category }) => {
       pathname: '/(tabs)/categories',
       params: {
         categoryId: String(categoryId),
-        categoryName:
-          category?.name ||
-          category?.title ||
-          '',
+        categoryName,
       },
     });
   };
 
-  const hasImage = Boolean(category?.image_url) && !imageFailed;
-  const categoryName = category?.name || category?.title || 'Category';
-  const iconName = getCategoryIcon(categoryName);
-
   return (
     <Pressable
-      style={({ pressed }) => [
-        styles.card,
-        pressed && styles.cardPressed,
-      ]}
+      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
       onPress={handlePress}
       accessibilityRole="button"
       accessibilityLabel={categoryName}
     >
-      {/* GOLD-RIMMED CIRCULAR IMAGE STAGE */}
-      <View style={styles.imageWrapper}>
+      <View
+        style={[
+          styles.medallionOuter,
+          {
+            backgroundColor: pastel.bg,
+            borderColor: pastel.border,
+          },
+        ]}
+      >
         {hasImage ? (
-          <Image
-            source={{ uri: category.image_url }}
-            style={styles.image}
-            resizeMode="cover"
-            onError={() => setImageFailed(true)}
-          />
+          <>
+            <Image
+              source={{ uri: category.image_url }}
+              style={styles.image}
+              resizeMode="cover"
+              onError={() => setImageFailed(true)}
+            />
+            <View
+              pointerEvents="none"
+              style={[
+                styles.pastelTintOverlay,
+                { backgroundColor: pastel.tint },
+              ]}
+            />
+          </>
         ) : (
-          <View style={styles.fallbackContainer}>
-            <Ionicons name="leaf" size={28} color="#D9A52E" />
+          <View
+            style={[
+              styles.fallbackContainer,
+              { backgroundColor: pastel.bg },
+            ]}
+          >
+            <Ionicons name="leaf" size={28} color={pastel.icon} />
           </View>
         )}
+
+        <View pointerEvents="none" style={styles.innerHighlightRing} />
       </View>
 
-      {/* REFINED PILL BADGE WITH ICON & NAME (MATCHES REFERENCE MOCKUP) */}
-      <View style={styles.pillBadge}>
-        <Ionicons
-          name={iconName}
-          size={11.5}
-          color="#8C5915"
-          style={styles.pillIcon}
-        />
-        <Text
-          style={styles.categoryName}
-          numberOfLines={1}
-        >
-          {categoryName}
-        </Text>
-      </View>
+      <Text style={styles.categoryName} numberOfLines={2}>
+        {categoryName}
+      </Text>
     </Pressable>
   );
 };
@@ -99,9 +128,9 @@ export default CategoryCard;
 
 const styles = StyleSheet.create({
   card: {
-    width: 80,
+    width: 88,
     alignItems: 'center',
-    marginRight: 8, // Reduced gap as requested
+    marginRight: 10,
   },
 
   cardPressed: {
@@ -109,68 +138,51 @@ const styles = StyleSheet.create({
     opacity: 0.9,
   },
 
-  /* GOLD-BORDERED CIRCLE WITH LUXURY SHADOW */
-  imageWrapper: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+  medallionOuter: {
+    position: 'relative',
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    borderWidth: 1.5,
     overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: '#CFA84D',
-    backgroundColor: '#FFFDF8',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#123D2B',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.12,
-    shadowRadius: 5,
-    elevation: 4,
   },
 
   image: {
     width: '100%',
     height: '100%',
-    borderRadius: 36,
+  },
+
+  pastelTintOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    opacity: 0.22,
+  },
+
+  innerHighlightRing: {
+    position: 'absolute',
+    top: 1,
+    right: 1,
+    bottom: 1,
+    left: 1,
+    borderRadius: 39,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.72)',
   },
 
   fallbackContainer: {
     width: '100%',
     height: '100%',
-    backgroundColor: '#123D2B',
     alignItems: 'center',
     justifyContent: 'center',
   },
 
-  /* WHITE PILL BADGE BELOW CIRCLE */
-  pillBadge: {
-    marginTop: 7,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3.5,
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 8,
-    paddingVertical: 3.5,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#EFE5D7',
-    maxWidth: 86,
-    shadowColor: '#2C1D08',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-
-  pillIcon: {
-    marginRight: 1,
-  },
-
   categoryName: {
-    fontSize: 10,
-    lineHeight: 13,
-    fontFamily: 'InterSemiBold',
-    fontWeight: '700',
-    color: '#113B29',
-    letterSpacing: 0.1,
+    marginTop: 7,
+    fontFamily: 'PlayfairSemiBold',
+    fontSize: 12,
+    lineHeight: 15.5,
+    color: '#17321E',
+    textAlign: 'center',
   },
 });
