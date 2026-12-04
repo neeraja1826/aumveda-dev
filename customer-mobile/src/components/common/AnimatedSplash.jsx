@@ -11,7 +11,8 @@ const SPLASH_VIDEO = require('../../../assets/AUMVEDA_WELLNESS_logo_reveal_ani\u
 
 // Sped-up playback (~5s 1080p clip -> ~2.2s at 2.25x) compatible with mobile decoders.
 const SPLASH_PLAYBACK_RATE = 2.25;
-const SPLASH_FINISH_FAILSAFE_MS = 3200;
+const SPLASH_FINISH_FAILSAFE_MS = 5500;
+const NATIVE_HIDE_FAILSAFE_MS = 120;
 const FADE_DURATION_MS = 180;
 
 export default function AnimatedSplash({
@@ -23,6 +24,7 @@ export default function AnimatedSplash({
   const insets = useSafeAreaInsets();
   const [fadeAnim] = useState(() => new Animated.Value(1));
   const [loaderAnim] = useState(() => new Animated.Value(0));
+  const [firstFrameRendered, setFirstFrameRendered] = useState(false);
   const [videoEnded, setVideoEnded] = useState(false);
 
   const videoEndedRef = useRef(false);
@@ -44,6 +46,11 @@ export default function AnimatedSplash({
     onVideoEnd?.();
   }, [hideNativeSplash, onVideoEnd]);
 
+  const handleFirstFrameRender = useCallback(() => {
+    setFirstFrameRendered(true);
+    hideNativeSplash();
+  }, [hideNativeSplash]);
+
   const player = useVideoPlayer(SPLASH_VIDEO, (videoPlayer) => {
     videoPlayer.loop = false;
     videoPlayer.muted = true;
@@ -53,9 +60,9 @@ export default function AnimatedSplash({
   });
 
   useEffect(() => {
-    // Release native SplashScreen immediately so Android's contentView onPreDraw
-    // does not block VideoView from laying out and rendering its first frame.
-    hideNativeSplash();
+    // Release native SplashScreen shortly after mount so Android's onPreDraw
+    // never blocks TextureView attachment, while preFrameVeil keeps #FFFFFF.
+    const nativeHideTimer = setTimeout(hideNativeSplash, NATIVE_HIDE_FAILSAFE_MS);
 
     const finishTimer = setTimeout(markVideoEnded, SPLASH_FINISH_FAILSAFE_MS);
 
@@ -86,6 +93,7 @@ export default function AnimatedSplash({
     );
 
     return () => {
+      clearTimeout(nativeHideTimer);
       clearTimeout(finishTimer);
       endSubscription.remove();
       statusSubscription.remove();
@@ -133,12 +141,17 @@ export default function AnimatedSplash({
         <VideoView
           player={player}
           style={styles.video}
+          surfaceType="textureView"
           contentFit="contain"
           nativeControls={false}
           allowsPictureInPicture={false}
           useExoShutter={false}
-          onFirstFrameRender={hideNativeSplash}
+          onFirstFrameRender={handleFirstFrameRender}
         />
+
+        {!firstFrameRendered && (
+          <View style={styles.preFrameVeil} pointerEvents="none" />
+        )}
 
         {videoEnded && showLoader && (
           <Animated.View
@@ -174,6 +187,11 @@ const styles = StyleSheet.create({
   video: {
     width: '100%',
     height: '100%',
+    backgroundColor: '#FFFFFF',
+  },
+  preFrameVeil: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#FFFFFF',
   },
   loaderOverlay: {
     position: 'absolute',

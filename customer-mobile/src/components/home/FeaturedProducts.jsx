@@ -36,10 +36,11 @@ export default function FeaturedProducts({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.horizontalProductsScroll}
         >
-          {products.map((product) => (
+          {products.map((product, index) => (
             <ProductCard
               key={product.id || product.slug}
               product={product}
+              index={index}
               compact={true}
               onPress={() => {
                 if (product?.slug) {

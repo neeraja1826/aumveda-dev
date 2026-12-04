@@ -13,10 +13,12 @@ import AuthRequiredModal from '../common/AuthRequiredModal';
 import { useAuth } from '../../context/AuthContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useCart } from '../../context/CartContext';
+import { getProductPastelTheme } from '../../utils/productPastel';
 import { colors } from '../../theme/colors';
 
 export default function ProductCard({
   product,
+  index = null,
   onPress,
   compact = false,
   theme = null,
@@ -208,6 +210,7 @@ export default function ProductCard({
   };
 
   const wishlisted = isWishlisted(product?.id);
+  const pastel = getProductPastelTheme(product, index);
 
   return (
     <>
@@ -223,7 +226,13 @@ export default function ProductCard({
       {/* ==========================================
           IMAGE AREA (DIRECT ON CARD - NO SEPARATE CONTAINER BOX)
       ========================================== */}
-      <View style={[styles.imageArea, compact && styles.compactImageArea]}>
+      <View
+        style={[
+          styles.imageArea,
+          compact && styles.compactImageArea,
+          { backgroundColor: pastel.bg },
+        ]}
+      >
         {image ? (
           <Image
             source={{ uri: image }}
@@ -234,7 +243,7 @@ export default function ProductCard({
           />
         ) : (
           <View style={styles.imageFallback}>
-            <Ionicons name="leaf-outline" size={32} color="#CDE2CB" />
+            <Ionicons name="leaf-outline" size={32} color={pastel.icon} />
           </View>
         )}
 

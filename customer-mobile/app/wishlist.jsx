@@ -18,6 +18,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import { useWishlist } from '../src/context/WishlistContext';
 import { useCart } from '../src/context/CartContext';
+import { getProductPastelTheme } from '../src/utils/productPastel';
 import { colors } from '../src/theme/colors';
 
 export default function WishlistScreen() {
@@ -162,7 +163,8 @@ export default function WishlistScreen() {
   // -----------------------------------------
   // PRODUCT CARD
   // -----------------------------------------
-  const renderProduct = ({ item }) => {
+  const renderProduct = ({ item, index }) => {
+    const pastel = getProductPastelTheme(item, index);
     const cartItem = getCartItem(item);
     const quantity = Number(cartItem?.quantity || 0);
     const isInCart = Boolean(cartItem && quantity > 0);
@@ -196,7 +198,10 @@ export default function WishlistScreen() {
       <View style={styles.productCard}>
         {/* PRODUCT IMAGE SECTION */}
         <Pressable
-          style={styles.imageContainer}
+          style={[
+            styles.imageContainer,
+            { backgroundColor: pastel.bg },
+          ]}
           onPress={() => openProduct(item)}
           accessibilityRole="button"
           accessibilityLabel={`View details for ${item.name}`}

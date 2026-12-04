@@ -15,6 +15,7 @@ import AuthRequiredModal from '../common/AuthRequiredModal';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
+import { getProductPastelTheme } from '../../utils/productPastel';
 
 export default function BestsellersRail({ products = [] }) {
   const router = useRouter();
@@ -261,6 +262,7 @@ function BestsellerCard({
   };
 
   const wishlisted = isWishlisted(product?.id);
+  const pastel = getProductPastelTheme(product, rank);
   const subtitle = variant?.name || product?.size || product?.weight || product?.category_name || '100% Ayurvedic';
 
   return (
@@ -273,8 +275,13 @@ function BestsellerCard({
       accessibilityRole="button"
       accessibilityLabel={`${product?.name || 'Product'}, ₹${price}`}
     >
-      {/* IMAGE AREA: NATURAL WHITESPACE ON CLEAN WARM IVORY STAGE */}
-      <View style={styles.imageStage}>
+      {/* IMAGE AREA: PASTEL STAGE BEHIND PRODUCT IMAGE */}
+      <View
+        style={[
+          styles.imageStage,
+          { backgroundColor: pastel.bg },
+        ]}
+      >
         {image ? (
           <Image
             source={{ uri: image }}
@@ -285,7 +292,7 @@ function BestsellerCard({
           />
         ) : (
           <View style={styles.placeholderWrap}>
-            <Ionicons name="leaf-outline" size={32} color="#CDE2CB" />
+            <Ionicons name="leaf-outline" size={32} color={pastel.icon} />
           </View>
         )}
 

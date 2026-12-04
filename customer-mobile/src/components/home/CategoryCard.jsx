@@ -88,21 +88,12 @@ const CategoryCard = ({ category, index = 0 }) => {
         ]}
       >
         {hasImage ? (
-          <>
-            <Image
-              source={{ uri: category.image_url }}
-              style={styles.image}
-              resizeMode="cover"
-              onError={() => setImageFailed(true)}
-            />
-            <View
-              pointerEvents="none"
-              style={[
-                styles.pastelTintOverlay,
-                { backgroundColor: pastel.tint },
-              ]}
-            />
-          </>
+          <Image
+            source={{ uri: category.image_url }}
+            style={styles.image}
+            resizeMode="cover"
+            onError={() => setImageFailed(true)}
+          />
         ) : (
           <View
             style={[
@@ -152,11 +143,6 @@ const styles = StyleSheet.create({
   image: {
     width: '100%',
     height: '100%',
-  },
-
-  pastelTintOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    opacity: 0.22,
   },
 
   innerHighlightRing: {

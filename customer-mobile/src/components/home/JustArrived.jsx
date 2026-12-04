@@ -16,6 +16,7 @@ import AuthRequiredModal from '../common/AuthRequiredModal';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
+import { getProductPastelTheme } from '../../utils/productPastel';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_WIDTH = Math.min(175, Math.round(SCREEN_WIDTH * 0.46));
@@ -238,6 +239,11 @@ export default function JustArrived({ products = [] }) {
               >
                 <NewArrivalCard
                   product={product}
+                  index={
+                    baseProducts.length > 0
+                      ? index % baseProducts.length
+                      : index
+                  }
                   onPress={() => {
                     if (product?.slug) {
                       router.push(`/products/${product.slug}`);
@@ -272,7 +278,7 @@ export default function JustArrived({ products = [] }) {
 // DEDICATED NEW ARRIVAL LUXURY PRODUCT CARD
 // ============================================================
 
-function NewArrivalCard({ product, onPress }) {
+function NewArrivalCard({ product, index = null, onPress }) {
   const router = useRouter();
   const {
     isAuthenticated,
@@ -348,6 +354,7 @@ function NewArrivalCard({ product, onPress }) {
   );
 
   const wishlisted = isWishlisted(product?.id);
+  const pastel = getProductPastelTheme(product, index);
 
   const handleAdd = (e) => {
     e?.stopPropagation?.();
@@ -407,7 +414,12 @@ function NewArrivalCard({ product, onPress }) {
       accessibilityLabel={`${product?.name || 'Product'}, ₹${price}`}
     >
       {/* UPPER IMAGE CONTAINER BOX */}
-      <View style={styles.imageBox}>
+      <View
+        style={[
+          styles.imageBox,
+          { backgroundColor: pastel.bg },
+        ]}
+      >
         {/* TOP OVERLAYS: NEW PILL BADGE & WISHLIST HEART */}
         <View style={styles.topBadgeRow}>
           <View style={styles.newBadgePill}>
@@ -442,7 +454,7 @@ function NewArrivalCard({ product, onPress }) {
             />
           ) : (
             <View style={styles.fallbackImageWrap}>
-              <Ionicons name="leaf-outline" size={34} color="#C4DEC8" />
+              <Ionicons name="leaf-outline" size={34} color={pastel.icon} />
             </View>
           )}
         </View>

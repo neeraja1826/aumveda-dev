@@ -17,6 +17,7 @@ import {
   getRecentlyViewed,
 } from '../../services/recentlyViewedService';
 import { getBuyAgainProducts } from '../../services/orderService';
+import { getProductPastelTheme } from '../../utils/productPastel';
 
 export default function RecentlyViewed({ products: fallbackProducts = [] }) {
   const router = useRouter();
@@ -235,6 +236,7 @@ export default function RecentlyViewed({ products: fallbackProducts = [] }) {
 
               const productName =
                 product.name || product.product_name || 'Product';
+              const pastel = getProductPastelTheme(product, index);
 
               return (
                 <Pressable
@@ -253,7 +255,12 @@ export default function RecentlyViewed({ products: fallbackProducts = [] }) {
                   accessibilityRole="button"
                   accessibilityLabel={productName}
                 >
-                  <View style={styles.imageWrap}>
+                  <View
+                    style={[
+                      styles.imageWrap,
+                      { backgroundColor: pastel.bg },
+                    ]}
+                  >
                     {image ? (
                       <Image
                         source={{ uri: image }}
@@ -267,7 +274,7 @@ export default function RecentlyViewed({ products: fallbackProducts = [] }) {
                         <Ionicons
                           name="leaf-outline"
                           size={26}
-                          color="#C0DCC0"
+                          color={pastel.icon}
                         />
                       </View>
                     )}
@@ -411,6 +418,8 @@ const styles = StyleSheet.create({
   imageWrap: {
     width: 66,
     height: 66,
+    borderRadius: 12,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
