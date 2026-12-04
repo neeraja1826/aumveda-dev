@@ -26,7 +26,7 @@ import { useAuth } from '../../context/AuthContext';
 import { getAddresses } from '../../services/addressService';
 import { getCustomerNotifications } from '../../services/notificationService';
 import { formatLocationPlace } from '../../services/locationService';
-import { APP_LOGO_URL } from '../../constants/app';
+import { getBrandingSettings } from '../../services/homeService';
 
 const LOCATION_STORAGE_KEY = '@aumveda_selected_location';
 const LOCATION_PLACEHOLDER = 'Select location';
@@ -339,6 +339,33 @@ export default function HomeHeader({
   const [loadingAddresses, setLoadingAddresses] = useState(false);
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [detectingLocation, setDetectingLocation] = useState(false);
+  const [logoUrl, setLogoUrl] = useState(null);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadBranding = async () => {
+      try {
+        const branding = await getBrandingSettings();
+        const databaseLogoUrl =
+          typeof branding?.logo_url === 'string'
+            ? branding.logo_url.trim()
+            : '';
+
+        if (isMounted && databaseLogoUrl) {
+          setLogoUrl(databaseLogoUrl);
+        }
+      } catch (error) {
+        console.error('Failed to load customer app branding:', error);
+      }
+    };
+
+    void loadBranding();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -694,7 +721,11 @@ export default function HomeHeader({
             accessibilityLabel="Aumveda Home"
           >
             <Image
-              source={{ uri: APP_LOGO_URL }}
+              source={
+                logoUrl
+                  ? { uri: logoUrl }
+                  : require('../../../assets/aumveda-auth-logo.jpg')
+              }
               style={styles.logoImage}
               resizeMode="contain"
             />
@@ -1236,6 +1267,7 @@ const styles = StyleSheet.create({
   logoImage: {
     width: 48,
     height: 38,
+    transform: [{ scale: 1.5 }],
   },
 
   locationRow: {

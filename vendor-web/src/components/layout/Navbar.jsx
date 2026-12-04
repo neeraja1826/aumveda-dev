@@ -11,6 +11,7 @@ import {
   Bell,
   ChevronDown,
   CircleCheck,
+  Info,
   LayoutDashboard,
   LogOut,
   Package,
@@ -115,6 +116,11 @@ const pageDetails = [
     title: "Notifications",
     subtitle: "Stay informed about your business",
   },
+  {
+    path: "/about",
+    title: "About Us",
+    subtitle: "Home › About Us",
+  },
 ];
 
 // ============================================================
@@ -193,6 +199,13 @@ const quickLinks = [
     path: "/notifications",
     pageKey: null,
     icon: Bell,
+  },
+  {
+    label: "About Us",
+    path: "/about",
+    pageKey: null,
+    alwaysVisible: true,
+    icon: Info,
   },
 ];
 
@@ -1092,7 +1105,7 @@ export default function Navbar() {
       const allowed = item.pageKey
         ? permissionsReady &&
           canAccess(item.pageKey)
-        : notificationsAvailable;
+        : Boolean(item.alwaysVisible) || notificationsAvailable;
 
       return (
         allowed &&

@@ -171,3 +171,8 @@ export async function getCouponsForPlacement(placement) {
   );
   return getArray(response);
 }
+
+export async function getBrandingSettings() {
+  const response = await apiRequest('/site-settings/branding');
+  return response?.branding || null;
+}
