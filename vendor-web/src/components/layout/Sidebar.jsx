@@ -17,6 +17,7 @@ import {
   CircleCheck,
   Info,
   Leaf,
+  LifeBuoy,
 } from "lucide-react";
 
 import {
@@ -114,6 +115,12 @@ const businessNavigation = [
     path: "/about",
     pageKey: null,
     icon: Info,
+  },
+  {
+    label: "Contact Us",
+    path: "/contact",
+    pageKey: null,
+    icon: LifeBuoy,
   },
 ];
 

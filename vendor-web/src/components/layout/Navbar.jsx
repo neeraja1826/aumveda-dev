@@ -13,6 +13,7 @@ import {
   CircleCheck,
   Info,
   LayoutDashboard,
+  LifeBuoy,
   LogOut,
   Package,
   Search,
@@ -121,6 +122,11 @@ const pageDetails = [
     title: "About Us",
     subtitle: "Home › About Us",
   },
+  {
+    path: "/contact",
+    title: "Contact Us",
+    subtitle: "Home › Contact Us",
+  },
 ];
 
 // ============================================================
@@ -206,6 +212,13 @@ const quickLinks = [
     pageKey: null,
     alwaysVisible: true,
     icon: Info,
+  },
+  {
+    label: "Contact Us",
+    path: "/contact",
+    pageKey: null,
+    alwaysVisible: true,
+    icon: LifeBuoy,
   },
 ];
 

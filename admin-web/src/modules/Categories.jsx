@@ -17,6 +17,7 @@ import {
   getResource,
   updateCategory,
   updateCategorySettings,
+  uploadCategoryImage,
   deleteCategory,
 } from '../services/adminService.js';
 import Pagination, {
@@ -51,6 +52,7 @@ export default function Categories() {
   const [items, setItems] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
   const [form, setForm] = useState(emptyForm);
+  const [categoryImageFile, setCategoryImageFile] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -163,6 +165,7 @@ export default function Categories() {
 
   function startEdit(category) {
     setEditingId(category.id);
+    setCategoryImageFile(null);
 
     setForm({
       name: category.name || '',
@@ -179,6 +182,7 @@ export default function Categories() {
 
   function startCreate() {
     setEditingId(null);
+    setCategoryImageFile(null);
     setForm(emptyForm);
     setError('');
     setSuccess('');
@@ -188,6 +192,7 @@ export default function Categories() {
   function cancelEdit() {
     setFormOpen(false);
     setEditingId(null);
+    setCategoryImageFile(null);
     setForm(emptyForm);
     setError('');
   }
@@ -265,17 +270,55 @@ async function handleDeleteCategory(category) {
   description: form.description.trim() || null,
   image_url: form.image_url.trim() || null,
 };
+      const wasEditing = Boolean(editingId);
+      let savedCategory;
       if (editingId) {
-        await updateCategory(editingId, payload);
-        setSuccess('Category updated successfully.');
+        savedCategory = await updateCategory(editingId, payload);
       } else {
-        await createCategory(payload);
-        setSuccess('Category created successfully.');
+        savedCategory = await createCategory(payload);
+      }
+
+      const savedCategoryId = editingId || savedCategory?.id;
+      if (categoryImageFile) {
+        if (!savedCategoryId) {
+          throw new Error(
+            'Category was saved, but its image could not be uploaded. Reopen the category and try again.'
+          );
+        }
+
+        try {
+          const updatedCategory = await uploadCategoryImage(
+            savedCategoryId,
+            categoryImageFile
+          );
+          setItems((current) =>
+            current.map((item) =>
+              item.id === savedCategoryId
+                ? { ...item, ...updatedCategory }
+                : item
+            )
+          );
+        } catch (imageError) {
+          if (!wasEditing) {
+            setEditingId(savedCategoryId);
+            setReload((current) => current + 1);
+          }
+          setError(
+            `${wasEditing ? 'Category updated' : 'Category created'}, but its image could not be uploaded: ${imageError.message}`
+          );
+          return;
+        }
       }
 
       setForm(emptyForm);
+      setCategoryImageFile(null);
       setEditingId(null);
       setFormOpen(false);
+      setSuccess(
+        wasEditing
+          ? 'Category updated successfully.'
+          : 'Category created successfully.'
+      );
       setReload((current) => current + 1);
     } catch (requestError) {
       setError(
@@ -721,6 +764,26 @@ async function handleDeleteCategory(category) {
                     rows={3}
                     maxLength={500}
                   />
+                </label>
+
+                <label className="category-form-full">
+                  <span>Upload Category Image</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={saving}
+                    onChange={(event) =>
+                      setCategoryImageFile(
+                        event.target.files?.[0] || null
+                      )
+                    }
+                  />
+                  <small>
+                    JPG, PNG, or WebP; maximum 5 MB.
+                    {categoryImageFile
+                      ? ` Selected: ${categoryImageFile.name}`
+                      : ''}
+                  </small>
                 </label>
 
                 <label className="category-form-full">

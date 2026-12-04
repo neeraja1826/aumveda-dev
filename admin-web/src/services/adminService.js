@@ -356,6 +356,19 @@ export const updateCategory = (
     }
   );
 
+export const uploadCategoryImage = (categoryId, file) => {
+  const body = new FormData();
+  body.append('file', file);
+
+  return apiRequest(
+    `/admin/categories/${encodeURIComponent(categoryId)}/image`,
+    {
+      method: 'POST',
+      body,
+    }
+  );
+};
+
 // Update category settings
 export const updateCategorySettings = (
   categoryId,
